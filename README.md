@@ -25,7 +25,7 @@ The worker wrappers themselves are tiny, usually around `server.fetch(request, {
 - **Same output, not Pages emulation.** No `env.ASSETS` shim and no Cache API or `waitUntil` polyfills. A parity crawler compares status codes, `Location` and headers against the live Pages host instead.
 - **One code path for preview and prod.** The preview server and the production origin run the same app, so a preview is a real prod rehearsal.
 - **Policy as TypeScript.** Header and redirect rules are typed lists you can unit-test. A `_headers` file can be generated from them to keep a Pages rollback target.
-- **Cloudflare stays useful.** DNS, TLS, DDoS protection, edge cache (`CDN-Cache-Control`) and compression are unchanged. Proxied traffic is not a Worker invocation.
+- **Cloudflare stays useful.** DNS, TLS, DDoS protection and edge cache (`CDN-Cache-Control`) are unchanged. Proxied traffic is not a Worker invocation. The origin now sends validators and compressed bodies by default, so less data crosses the tunnel (see [Responses: validators, 304 and compression](#responses-validators-304-and-compression)).
 
 ## Install
 
@@ -97,7 +97,51 @@ Static serving is traversal-safe (percent-encoded `..` included) and answers `GE
 | `/dir` (only `dir/index.html` exists) | `308` to `/dir/` |
 | `/dir/` | serves `dir/index.html` |
 
-Query strings are preserved on `308` redirects. There is no ETag/`304` handling; Cloudflare edge caching covers that.
+Query strings are preserved on `308` redirects.
+
+## Responses: validators, 304 and compression
+
+By default the origin adds validators and compression to every response it serves. Omitting `responseOptimize` enables everything; no configuration is needed.
+
+```ts
+bunPagesCreate({
+  clientRoot: "dist/client",
+  responseOptimize: {
+    etag: true, // weak ETag + Last-Modified on static files, weak ETag on buffered dynamic 200s, 304s
+    compression: true, // br / zstd / gzip by Accept-Encoding
+    compressionMinBytes: 1024, // smaller bodies stay identity
+    dynamicBufferMaxBytes: 2 * 1024 * 1024, // dynamic bodies up to this size are buffered for their ETag
+  },
+})
+```
+
+| option | default | meaning |
+|---|---|---|
+| `responseOptimize` | enabled | `false` restores the exact previous behavior (no ETag, no 304, no compression, no `Vary`) |
+| `etag` | `true` | Static files: `W/"<size>-<mtime>"` and `Last-Modified`. Dynamic 200s: `W/"<hash of body>"`, an existing ETag is kept. `If-None-Match` (list, `*`, weak comparison) returns `304`; `If-Modified-Since` is used when there is no `If-None-Match` |
+| `compression` | `true` | Negotiated `br` > `zstd` > `gzip` (`q=0` refuses a coding). Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
+| `compressionMinBytes` | `1024` | Bodies smaller than this are not compressed |
+| `dynamicBufferMaxBytes` | `2097152` | Largest dynamic body buffered for its ETag, and for compression when its length is declared. A larger body is streamed through without an ETag, and compressed as it streams |
+
+How it behaves:
+
+- **Compression levels:** static files use brotli 11 (9 above 1 MiB), zstd 10, gzip 9. Dynamic responses use brotli 5, zstd 3, gzip 6. Static files above 32 MiB are not compressed.
+- **Vary:** compressible responses (`text/*`, JSON, XML, JavaScript, SVG, wasm, `*+json`, `*+xml`) get `Vary: Accept-Encoding`, even when they are sent uncompressed, so caches never mix encodings. The ETag is the same weak validator for every encoding.
+- **304:** keeps `ETag`, `Last-Modified`, `Cache-Control`, `CDN-Cache-Control`, `Expires`, `Vary`, `Set-Cookie` and `X-Robots-Tag`, and drops `Content-Type`, `Content-Length` and `Content-Encoding`.
+- **Streaming:** a dynamic body is buffered only to compute its ETag. A body without an ETag (for example `Cache-Control: no-store` SSR, or `etag: false`) is not held back: the origin reads up to `compressionMinBytes` to decide, then compresses each chunk as it arrives, so the first bytes reach the client with the first chunk. A first chunk smaller than `compressionMinBytes` waits until the body reaches that size or ends.
+- **HEAD** gets the same validators and `Vary` as GET, never a body or `Content-Encoding`.
+
+Skipped (no ETag, no 304 and no compression, unless noted):
+
+- methods other than `GET` and `HEAD`, and `Range` requests (`Vary` is still added to compressible responses)
+- responses that already have `Content-Encoding`
+- `Cache-Control: no-store` on dynamic responses (no ETag, no 304). A static file keeps its file validators, but gets no 304 when a header rule makes it `no-store`
+- dynamic responses other than 200 (no ETag, no 304); static `404.html` keeps its file ETag, and 200 and 404 bodies are compressed
+- `204`, `205`, `304` and `text/event-stream`; bodies with no `Content-Type`
+- images, fonts, archives and other already compressed types
+- `Cache-Control: no-transform` (no compression)
+
+To turn a part off, set it to `false`: `responseOptimize: { compression: false }` keeps validators and 304 but serves identity; `responseOptimize: { etag: false }` keeps compression without validators; `responseOptimize: false` turns the whole layer off.
 
 ## API
 
@@ -105,7 +149,7 @@ Query strings are preserved on `308` redirects. There is no ETag/`304` handling;
 |---|---|
 | `bunPagesCreate(config)` | Builds the Hono app for a `BunPagesConfig` |
 | `bunPagesStart(app)` | `Bun.serve` on `HOST`/`PORT`, logs the address, drains on SIGTERM, returns `Result<Server>` |
-| `BunPagesConfig` | `{ clientRoot, ssrFetch?, ssrEdgeCache?, preserveSsrNotFound?, buildSha?, canonicalHost?, hostRedirects?, redirectRules?, headerRules?, headerRulesApplyTo?, staticFirst?, routes?, spaFallback? }` |
+| `BunPagesConfig` | `{ clientRoot, ssrFetch?, ssrEdgeCache?, preserveSsrNotFound?, responseOptimize?, buildSha?, canonicalHost?, hostRedirects?, redirectRules?, headerRules?, headerRulesApplyTo?, staticFirst?, routes?, spaFallback? }` |
 | `HttpRedirectRule` | `{ from, to, status?, host? }`; `from` exact or one splat (`/old/*`, `/*/`); `to` may contain `:splat`. Redirects allow absolute targets and preserve the query; status `200` serves a local static target in place. |
 | `HttpHeaderRule` | `{ path, headers }`; `path` exact or with `*` wildcards like Pages `_headers` |
 | `headersFileRender(rules)` | Renders rules to Pages `_headers` text (transition/rollback target) |
@@ -126,7 +170,7 @@ Query strings are preserved on `308` redirects. There is no ETag/`304` handling;
 | `responseHeadersApply(response, headers)` | Header-setting response clone preserving `set-cookie` |
 | `originBundleBuild({ entry, outFile, minify? })` | `Bun.build` origin bundle (`target: "bun"`), returns `Result<outFile>` |
 | `OriginBundleOptions` | Bundle input options |
-| `originParityCheck({ baseUrlA, baseUrlB, paths, sitemapUrl? })` | Diffs status, `Location`, cache/robots/content headers and non-HTML body sha256; returns `Result<diffs>` |
+| `originParityCheck({ baseUrlA, baseUrlB, paths, sitemapUrl? })` | Diffs status, `Location`, cache/robots/content headers and non-HTML body sha256; ignores `etag`, `last-modified`, `content-encoding`, `content-length` and `vary`; returns `Result<diffs>` |
 | `OriginParityCheckOptions` | Parity input options |
 | `OriginParityDiff` | `{ path, field, a, b }` |
 | `originParityCheckCli(argv)` | CLI: `--a --b --paths-file [--sitemap]`; runnable via `bun` |
