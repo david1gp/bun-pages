@@ -20,6 +20,29 @@ export type BunPagesConfig = {
    * A matching static GET/HEAD response always takes precedence.
    */
   readonly preserveSsrNotFound?: boolean
+  /**
+   * Origin response optimization: validators (ETag, Last-Modified), `304 Not Modified` and compression.
+   * Omitting the option enables everything; `responseOptimize: false` restores the exact pre-optimization behavior.
+   */
+  readonly responseOptimize?:
+    | false
+    | {
+        /**
+         * Weak ETag and `Last-Modified` on static files, weak ETag on buffered dynamic 200 bodies (an existing ETag is
+         * kept), and `304 Not Modified` for matching `If-None-Match` / `If-Modified-Since` on GET and HEAD. Default `true`.
+         */
+        readonly etag?: boolean
+        /** Negotiated `br` / `zstd` / `gzip` for compressible bodies. Default `true`. */
+        readonly compression?: boolean
+        /** Smallest body in bytes that is worth compressing. Default `1024`. */
+        readonly compressionMinBytes?: number
+        /**
+         * Largest dynamic body buffered to compute its ETag, in bytes. Larger bodies, or bodies that exceed the limit
+         * while reading, are streamed through without an ETag. Bodies without an ETag are compressed as they stream, and
+         * only buffered for compression when their length is declared. Default `2097152` (2 MiB).
+         */
+        readonly dynamicBufferMaxBytes?: number
+      }
   /** Build identifier reported by the health route, e.g. the git sha of the deployed release. */
   readonly buildSha?: string
   /** Host(s) serving the canonical production site; every other host gets `X-Robots-Tag: noindex`. */
