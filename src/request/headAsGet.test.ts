@@ -86,7 +86,7 @@ describe("HEAD answers the GET headers without a body, for every kind of respons
   })
 
   test("a HEAD 304 keeps validators and has no length", async () => {
-    const app = appCreate()
+    const app = appCreate({ responseOptimize: { etag: "all" } })
     const etag = (await app.request("https://example.de/page")).headers.get("etag") ?? ""
     const head = await app.request("https://example.de/page", { method: "HEAD", headers: { "If-None-Match": etag } })
     expect(head.status).toBe(304)

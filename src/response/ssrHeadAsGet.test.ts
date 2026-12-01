@@ -27,9 +27,14 @@ function clientRoot(): string {
 describe("HEAD through an SSR handler that strips HEAD bodies", () => {
   test("HEAD gets the GET Content-Length and ETag, and the handler saw GET", async () => {
     const seen: string[] = []
-    const app = bunPagesCreate({ clientRoot: clientRoot(), ssrFetch: stripsHeadBodies(seen) })
+    const app = bunPagesCreate({
+      clientRoot: clientRoot(),
+      responseOptimize: { etag: "all" },
+      ssrFetch: stripsHeadBodies(seen),
+    })
     const get = await app.request("https://example.de/page")
     expect(await get.text()).toBe(html)
+    expect(get.headers.get("ETag")).toMatch(/^W\//)
     const head = await app.request("https://example.de/page", { method: "HEAD" })
     expect(head.status).toBe(200)
     expect(head.headers.get("Content-Length")).toBe(String(htmlBytes))

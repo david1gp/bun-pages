@@ -25,7 +25,7 @@ The worker wrappers themselves are tiny, usually around `server.fetch(request, {
 - **Same output, not Pages emulation.** No `env.ASSETS` shim and no Cache API or `waitUntil` polyfills. A parity crawler compares status codes, `Location` and headers against the live Pages host instead.
 - **One code path for preview and prod.** The preview server and the production origin run the same app, so a preview is a real prod rehearsal.
 - **Policy as TypeScript.** Header and redirect rules are typed lists you can unit-test. A `_headers` file can be generated from them to keep a Pages rollback target.
-- **Cloudflare stays useful.** DNS, TLS, DDoS protection and edge cache (`CDN-Cache-Control`) are unchanged. Proxied traffic is not a Worker invocation. The origin now sends validators and compressed bodies by default, so less data crosses the tunnel (see [Responses: validators, 304 and compression](#responses-validators-304-and-compression)).
+- **Cloudflare stays useful.** DNS, TLS, DDoS protection and edge cache (`CDN-Cache-Control`) are unchanged. Proxied traffic is not a Worker invocation. The origin now sends compressed bodies, static-file validators and 304s by default, so less data crosses the tunnel (see [Responses: validators, 304 and compression](#responses-validators-304-and-compression)).
 
 ## Install
 
@@ -101,16 +101,16 @@ Query strings are preserved on `308` redirects.
 
 ## Responses: validators, 304 and compression
 
-By default the origin adds validators and compression to every response it serves. Omitting `responseOptimize` enables everything; no configuration is needed.
+By default the origin adds compression and static-file validators to every response it serves, and answers `304 Not Modified` for any response that carries an ETag. Omitting `responseOptimize` enables this; no configuration is needed. Dynamic (SSR) bodies are streamed, not buffered.
 
 ```ts
 bunPagesCreate({
   clientRoot: "dist/client",
   responseOptimize: {
-    etag: true, // weak ETag + Last-Modified on static files, weak ETag on buffered dynamic 200s, 304s
+    etag: "static", // "static" (default) | "all" | false, see below
     compression: true, // br / zstd / gzip by Accept-Encoding
     compressionMinBytes: 1024, // smaller bodies stay identity
-    dynamicBufferMaxBytes: 2 * 1024 * 1024, // dynamic bodies up to this size are buffered for their ETag
+    dynamicBufferMaxBytes: 2 * 1024 * 1024, // only used by etag "all"
   },
 })
 ```
@@ -118,30 +118,50 @@ bunPagesCreate({
 | option | default | meaning |
 |---|---|---|
 | `responseOptimize` | enabled | `false` restores the exact previous behavior (no ETag, no 304, no compression, no `Vary`) |
-| `etag` | `true` | Static files: `W/"<size>-<mtime>"` and `Last-Modified`. Dynamic 200s: `W/"<hash of body>"`, an existing ETag is kept. `If-None-Match` (list, `*`, weak comparison) returns `304`; `If-Modified-Since` is used when there is no `If-None-Match` |
+| `etag` | `"static"` | Three modes, see below. `true` is the same as `"static"` |
+| `compression` | `true` | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
 | `compression` | `true` | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
 | `compressionMinBytes` | `1024` | Bodies smaller than this are not compressed |
-| `dynamicBufferMaxBytes` | `2097152` | Largest dynamic body buffered for its ETag, and for compression when its length is declared. A larger body is streamed through without an ETag, and compressed as it streams |
+| `dynamicBufferMaxBytes` | `2097152` | With `etag: "all"`: largest dynamic body buffered for its body-hash ETag. Also the buffer limit for compression when a body declares its length, and for a HEAD's `Content-Length`. A larger body is streamed through without an ETag |
+
+### The three `etag` modes
+
+- **`"static"` (default, and `true`).** Static files get a weak `W/"<size>-<mtime>"` ETag and `Last-Modified`. Any 200 response that already has an ETag, from the static step or set by your app, gets `304` for a matching `If-None-Match` (list, `*`, weak comparison); `If-Modified-Since` is used when there is no `If-None-Match` and the response has a `Last-Modified`. The origin never buffers or hashes a dynamic body in this mode, so SSR keeps streaming.
+- **`"all"` (opt-in).** Everything in `"static"`, plus a dynamic 200 body up to `dynamicBufferMaxBytes` is buffered and gets a weak body-hash ETag `W/"<Bun.hash of body>"` (an ETag the app set is kept). A larger body is streamed through without one. Use it only when the body is stable for identical requests.
+- **`false`.** No ETag, no `Last-Modified` and no `304`. Compression still works.
+
+Why `"all"` is not the default: frameworks can embed per-request data in their HTML. TanStack Router, for example, serializes `match.updatedAt` (`Date.now()`) into every SSR payload, so the body hash never matches on a revalidation, and buffering the body only delays the first byte and holds up to `dynamicBufferMaxBytes` in memory per request. **Recommendation:** an app that wants `304` for its SSR HTML should set a real version ETag itself (for example the release sha or a content hash of its data), and keep the default `"static"` mode:
+
+```ts
+const version = `"${buildSha}"` // a strong or weak tag the app controls
+ssrFetch: async (request) => {
+  const response = await render(request)
+  response.headers.set("ETag", version)
+  return response
+}
+```
+
+The origin then returns `304` with an empty body when the client sends the matching `If-None-Match`, and compresses the streamed body otherwise (the ETag is weakened to `W/` on a compressed response).
 
 How it behaves:
 
 - **Compression levels:** static files use brotli 11 (9 above 1 MiB), zstd 10, gzip 9. Dynamic responses use brotli 4, zstd 3, gzip 6 (zstd is preferred for dynamic bodies because it is the fastest to compress: on a 159 KB HTML page, zstd 3 took 0.6 ms for 27.3 KB, brotli 5 took 3.2 ms for 24.5 KB, gzip 6 took 1.6 ms for 29.4 KB). Clients without zstd, such as Safari, still get `br`. Static files above 32 MiB are not compressed.
 - **Vary:** compressible responses (`text/*`, JSON, XML, JavaScript, SVG, wasm, `*+json`, `*+xml`) get `Vary: Accept-Encoding`, even when they are sent uncompressed, so caches never mix encodings. The ETag is the same weak validator for every encoding.
 - **304:** keeps `ETag`, `Last-Modified`, `Cache-Control`, `CDN-Cache-Control`, `Expires`, `Vary`, `Set-Cookie` and `X-Robots-Tag`, and drops `Content-Type`, `Content-Length` and `Content-Encoding`.
-- **Streaming:** a dynamic GET body is buffered only to compute its ETag (a HEAD reads it to set `Content-Length`). A body without an ETag (for example `Cache-Control: no-store` SSR, or `etag: false`) is not held back: the origin reads up to `compressionMinBytes` to decide, then compresses each chunk as it arrives, so the first bytes reach the client with the first chunk. A first chunk smaller than `compressionMinBytes` waits until the body reaches that size or ends.
+- **Streaming:** in `"static"` mode a dynamic GET body is never buffered by the origin, so an SSR body without an app ETag (the default for TanStack and most frameworks) streams. The origin reads up to `compressionMinBytes` to decide, then compresses each chunk as it arrives, so the first bytes reach the client with the first chunk. A first chunk smaller than `compressionMinBytes` waits until the body reaches that size or ends. In `"all"` mode a body is buffered up to `dynamicBufferMaxBytes` to hash it. A HEAD reads a dynamic body to set `Content-Length` in either mode.
 - **HEAD mirrors GET.** A HEAD request is run as a GET copy (same URL, headers and signal) through the whole pipeline: project `routes`, `ssrFetch`, static files, fallbacks and the response steps. Its answer has the GET status and headers (`Content-Type`, `ETag`, `Last-Modified`, `Vary`, `Cache-Control`, and `Content-Encoding` with the length of the encoded body) and no body. Project routes and SSR handlers therefore see `GET` for a HEAD, so frameworks that strip HEAD bodies still give the correct length. `Content-Length` is set when the GET body is known: static files use the file size (the compressed size when compressed), a dynamic body is read up to `dynamicBufferMaxBytes` (the render completes, nothing is abandoned). An identity 200 GET streams without a length, so its HEAD states the length the body would have. A dynamic body above the limit is cancelled and the HEAD is sent with `Transfer-Encoding: chunked` and no length; an event stream is cancelled and sent the same way. A declared `Content-Length` is kept and the body is not read. `304` and `204`/`205` keep their headers. `responseOptimize: false` passes HEAD through unchanged to the handlers, as before.
 
 Skipped (no ETag, no 304 and no compression, unless noted):
 
 - methods other than `GET` and `HEAD` (a HEAD is answered from its GET copy, so it follows the GET rules), and `Range` requests (`Vary` is still added to compressible responses)
 - responses that already have `Content-Encoding`
-- `Cache-Control: no-store` on dynamic responses (no ETag, no 304). A static file keeps its file validators, but gets no 304 when a header rule makes it `no-store`
-- dynamic responses other than 200 (no ETag, no 304); static `404.html` keeps its file ETag, and 200 and 404 bodies are compressed
+- `Cache-Control: no-store` on dynamic responses (no body-hash ETag, no 304 unless the app set an ETag). A static file keeps its file validators, but gets no 304 when a header rule makes it `no-store`
+- dynamic responses other than 200 (no body-hash ETag, no 304); static `404.html` keeps its file ETag, and 200 and 404 bodies are compressed
 - `204`, `205`, `304` and `text/event-stream`; bodies with no `Content-Type`
 - images, fonts, archives and other already compressed types
 - `Cache-Control: no-transform` (no compression)
 
-To turn a part off, set it to `false`: `responseOptimize: { compression: false }` keeps validators and 304 but serves identity; `responseOptimize: { etag: false }` keeps compression without validators; `responseOptimize: false` turns the whole layer off.
+To turn a part off, set it to `false`: `responseOptimize: { compression: false }` keeps validators and 304 but serves identity; `responseOptimize: { etag: false }` keeps compression without validators or 304; `responseOptimize: false` turns the whole layer off.
 
 ## API
 

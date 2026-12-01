@@ -28,10 +28,17 @@ export type BunPagesConfig = {
     | false
     | {
         /**
-         * Weak ETag and `Last-Modified` on static files, weak ETag on buffered dynamic 200 bodies (an existing ETag is
-         * kept), and `304 Not Modified` for matching `If-None-Match` / `If-Modified-Since` on GET and HEAD. Default `true`.
+         * ETag handling. Default `"static"`.
+         * - `"static"` (and `true`): weak ETag and `Last-Modified` on static files, and `304 Not Modified` for matching
+         *   `If-None-Match` / `If-Modified-Since` on any response that already has an ETag (set by the app) or a
+         *   `Last-Modified`. Dynamic bodies are never buffered or hashed, so they stream.
+         * - `"all"`: also buffers dynamic 200 bodies up to `dynamicBufferMaxBytes` and adds a weak body-hash ETag (an
+         *   existing ETag is kept). Opt-in: a framework that embeds per-request data in its HTML, such as TanStack Router's
+         *   `match.updatedAt` (`Date.now()` in every SSR payload), changes the body on every render, so the hash never
+         *   matches and buffering only delays the response. Apps that want 304 on SSR HTML should set a real version ETag.
+         * - `false`: no ETag and no 304 at all (compression is unaffected).
          */
-        readonly etag?: boolean
+        readonly etag?: boolean | "static" | "all"
         /**
          * Negotiated `br` / `zstd` / `gzip` for compressible bodies. Ties on `Accept-Encoding` q-values: static files prefer
          * `br`, dynamic bodies prefer `zstd` (fastest to compress). Default `true`.
@@ -40,10 +47,9 @@ export type BunPagesConfig = {
         /** Smallest body in bytes that is worth compressing. Default `1024`. */
         readonly compressionMinBytes?: number
         /**
-         * Largest dynamic body buffered to compute its ETag, in bytes, and read to give a HEAD its `Content-Length`.
-         * Larger bodies, or bodies that exceed the limit while reading, are streamed through without an ETag. Bodies
-         * without an ETag are compressed as they stream, and only buffered for compression when their length is declared.
-         * Default `2097152`.
+         * Largest dynamic body read in full, in bytes: buffered for its body-hash ETag (`etag: "all"` only), read to give
+         * a HEAD its `Content-Length`, and buffered for compression when its length is declared. Larger bodies, or bodies
+         * that exceed the limit while reading, are streamed through. Default `2097152`.
          */
         readonly dynamicBufferMaxBytes?: number
       }

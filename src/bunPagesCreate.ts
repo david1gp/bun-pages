@@ -14,6 +14,7 @@ import { staticFirstMatches } from "./static/staticFirstMatches.js"
 import { staticResponseCreate } from "./static/staticResponseCreate.js"
 import { ssrEdgeCacheApply } from "./ssr/ssrEdgeCacheApply.js"
 import { defaultDynamicBufferMaxBytes } from "./response/defaultDynamicBufferMaxBytes.js"
+import { etagModeOf } from "./response/etagModeOf.js"
 import { responseOptimizeMiddleware } from "./response/responseOptimizeMiddleware.js"
 import type { StaticResponseOptions } from "./static/StaticResponseOptions.js"
 
@@ -45,7 +46,7 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
   // Static responses carry validators only when etag is on, and the internal marker only when compression is on.
   // The marker is always stripped by the middleware, so it is never sent when the middleware is off.
   const staticOptions: StaticResponseOptions = {
-    validators: responseOptimize !== undefined && responseOptimize.etag !== false,
+    validators: responseOptimize !== undefined && etagModeOf(responseOptimize.etag) !== "off",
     marker: responseOptimize !== undefined && responseOptimize.compression !== false,
   }
   // Outermost middleware post-processes last: ETag/304 must see every header, noindex must override header rules

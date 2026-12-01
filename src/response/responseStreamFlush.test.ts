@@ -152,8 +152,8 @@ describe("streamed dynamic bodies are compressed without waiting for the end", (
     expect(await response.text()).toBe("<p>a</p><p>b</p>")
   })
 
-  test("cacheable SSR keeps the ETag, the buffered path and a Content-Length", async () => {
-    const app = appCreate({}, () => ssrStreamResponse(pageHeaders, 0))
+  test("etag all: cacheable SSR keeps the ETag, the buffered path and a Content-Length", async () => {
+    const app = appCreate({ responseOptimize: { etag: "all" } }, () => ssrStreamResponse(pageHeaders, 0))
     const response = await app.request("https://example.de/cacheable", { headers: { "Accept-Encoding": "br" } })
     expect(response.headers.get("ETag")).toMatch(/^W\/"[0-9a-f]+"$/)
     expect(response.headers.get("Content-Encoding")).toBe("br")
@@ -175,6 +175,34 @@ describe("streamed dynamic bodies are compressed without waiting for the end", (
     const response = await app.request("https://example.de/declared", { headers: { "Accept-Encoding": "gzip" } })
     expect(response.headers.get("Content-Encoding")).toBe("gzip")
     expect(gunzipSync(new Uint8Array(await response.arrayBuffer())).toString("utf8")).toBe(body)
+  })
+
+  test("default etag: a streamed cacheable SSR body gets no ETag and still streams and compresses", async () => {
+    const app = appCreate({}, () => ssrStreamResponse(pageHeaders))
+    const startedAt = performance.now()
+    const response = await app.request("https://example.de/default", { headers: { "Accept-Encoding": "br" } })
+    expect(response.headers.get("ETag")).toBeNull()
+    expect(response.headers.get("Content-Encoding")).toBe("br")
+    expect(response.headers.get("Content-Length")).toBeNull()
+    const { firstDecodedMs, text } = await decodeStreamed(response.body as ReadableStream<Uint8Array>, "br", startedAt)
+    expect(firstDecodedMs).toBeLessThan(slowDelayMs / 2)
+    expect(text).toBe(head + tail)
+  })
+
+  test("etag all: the SSR body is buffered before the response is returned, then hashed", async () => {
+    const app = appCreate({ responseOptimize: { etag: "all" } }, () => ssrStreamResponse(pageHeaders))
+    const startedAt = performance.now()
+    const response = await app.request("https://example.de/buffered", { headers: { "Accept-Encoding": "br" } })
+    expect(performance.now() - startedAt).toBeGreaterThanOrEqual(slowDelayMs * 0.8)
+    expect(response.headers.get("ETag")).toMatch(/^W\/"[0-9a-f]+"$/)
+  })
+
+  test("default etag: the response is returned before the streamed body finishes", async () => {
+    const app = appCreate({}, () => ssrStreamResponse(pageHeaders))
+    const startedAt = performance.now()
+    const response = await app.request("https://example.de/unbuffered", { headers: { "Accept-Encoding": "br" } })
+    expect(performance.now() - startedAt).toBeLessThan(slowDelayMs / 2)
+    await response.arrayBuffer()
   })
 
   test("etag false with a streamed no-store body still streams and compresses", async () => {

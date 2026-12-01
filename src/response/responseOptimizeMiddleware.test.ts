@@ -104,8 +104,12 @@ describe("static validators", () => {
 const ssrPage = () => new Response("<p>page</p>", { headers: pageHeaders })
 
 describe("dynamic responses", () => {
-  test("SSR 200 gets a weak etag and 304 on a match", async () => {
-    const app = bunPagesCreate({ clientRoot: clientRootCreate({}), ssrFetch: ssrPage })
+  test("SSR 200 gets a weak etag and 304 on a match with etag all", async () => {
+    const app = bunPagesCreate({
+      clientRoot: clientRootCreate({}),
+      responseOptimize: { etag: "all" },
+      ssrFetch: ssrPage,
+    })
     const first = await app.request("https://example.de/page")
     const etag = first.headers.get("ETag")
     expect(etag).toMatch(/^W\/"[0-9a-f]+"$/)
@@ -124,7 +128,11 @@ describe("dynamic responses", () => {
   })
 
   test("HEAD gets the etag without a body and POST is skipped", async () => {
-    const app = bunPagesCreate({ clientRoot: clientRootCreate({}), ssrFetch: ssrPage })
+    const app = bunPagesCreate({
+      clientRoot: clientRootCreate({}),
+      responseOptimize: { etag: "all" },
+      ssrFetch: ssrPage,
+    })
     const head = await app.request("https://example.de/page", { method: "HEAD" })
     expect(head.headers.get("ETag")).toMatch(/^W\//)
     expect(await head.text()).toBe("")
@@ -180,7 +188,7 @@ describe("dynamic responses", () => {
     const big = "x".repeat(4096)
     const app = bunPagesCreate({
       clientRoot: clientRootCreate({}),
-      responseOptimize: { dynamicBufferMaxBytes: 1024 },
+      responseOptimize: { etag: "all", dynamicBufferMaxBytes: 1024 },
       ssrFetch: () => new Response(big, { headers: pageHeaders }),
     })
     const response = await app.request("https://example.de/big", { headers: { "If-None-Match": "*" } })
@@ -189,10 +197,59 @@ describe("dynamic responses", () => {
     expect(await response.text()).toBe(big)
   })
 
+  test("default etag mode gives an SSR 200 no ETag, and an app ETag still gets 304", async () => {
+    const app = bunPagesCreate({ clientRoot: clientRootCreate({}), ssrFetch: ssrPage })
+    const first = await app.request("https://example.de/page")
+    expect(first.headers.get("ETag")).toBeNull()
+    expect(await first.text()).toBe("<p>page</p>")
+    const appTagged = bunPagesCreate({
+      clientRoot: clientRootCreate({}),
+      ssrFetch: () => new Response("page", { headers: { ...pageHeaders, ETag: '"release-42"' } }),
+    })
+    const tagged = await appTagged.request("https://example.de/page", { headers: { "If-None-Match": '"release-42"' } })
+    expect(tagged.status).toBe(304)
+    expect(tagged.headers.get("ETag")).toBe('"release-42"')
+    expect(await tagged.text()).toBe("")
+  })
+
+  test("etag true and etag static behave the same as the default", async () => {
+    for (const etag of [undefined, true, "static"] as const) {
+      const app = bunPagesCreate({
+        clientRoot: clientRootCreate({ "/about.html": "about" }),
+        responseOptimize: etag === undefined ? {} : { etag },
+        ssrFetch: noFallback,
+      })
+      const about = await app.request("/about")
+      const aboutEtag = about.headers.get("ETag")
+      expect(aboutEtag).toMatch(/^W\/"[0-9a-f]+-[0-9a-f]+"$/)
+      expect((await app.request("/about", { headers: { "If-None-Match": aboutEtag ?? "" } })).status).toBe(304)
+      const ssr = bunPagesCreate({
+        clientRoot: clientRootCreate({}),
+        responseOptimize: etag === undefined ? {} : { etag },
+        ssrFetch: ssrPage,
+      })
+      expect((await ssr.request("https://example.de/page")).headers.get("ETag")).toBeNull()
+    }
+  })
+
+  test("etag all buffers the SSR body and sends a body-hash ETag that matches on revalidation", async () => {
+    const app = bunPagesCreate({
+      clientRoot: clientRootCreate({}),
+      responseOptimize: { etag: "all" },
+      ssrFetch: ssrPage,
+    })
+    const first = await app.request("https://example.de/page")
+    const etag = first.headers.get("ETag")
+    expect(etag).toMatch(/^W\/"[0-9a-f]+"$/)
+    const second = await app.request("https://example.de/page", { headers: { "If-None-Match": etag ?? "" } })
+    expect(second.status).toBe(304)
+  })
+
   test("304 keeps Set-Cookie and X-Robots-Tag", async () => {
     const app = bunPagesCreate({
       clientRoot: clientRootCreate({}),
       canonicalHost: "example.de",
+      responseOptimize: { etag: "all" },
       ssrFetch: () =>
         new Response("page", {
           headers: [

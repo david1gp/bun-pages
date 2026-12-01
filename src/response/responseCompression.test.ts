@@ -39,7 +39,7 @@ async function decodedText(response: Response, encoding: string): Promise<string
 describe("negotiated compression of dynamic responses", () => {
   for (const encoding of ["br", "zstd", "gzip"]) {
     test(`${encoding} round-trips and sets Content-Length`, async () => {
-      const response = await appCreate().request("https://example.de/page", {
+      const response = await appCreate({ responseOptimize: { etag: "all" } }).request("https://example.de/page", {
         headers: { "Accept-Encoding": encoding },
       })
       expect(response.status).toBe(200)
@@ -159,7 +159,7 @@ describe("negotiated compression of dynamic responses", () => {
 
 describe("compression with conditional, HEAD, Range and skip rules", () => {
   test("ETag is identical across encodings and identity", async () => {
-    const app = appCreate()
+    const app = appCreate({ responseOptimize: { etag: "all" } })
     const identity = await app.request("https://example.de/e")
     const br = await app.request("https://example.de/e", { headers: { "Accept-Encoding": "br" } })
     const gzip = await app.request("https://example.de/e", { headers: { "Accept-Encoding": "gzip" } })
@@ -181,7 +181,7 @@ describe("compression with conditional, HEAD, Range and skip rules", () => {
   })
 
   test("If-None-Match still returns 304 without a body when Accept-Encoding is sent", async () => {
-    const app = appCreate()
+    const app = appCreate({ responseOptimize: { etag: "all" } })
     const etag = (await app.request("https://example.de/e")).headers.get("ETag") ?? ""
     const response = await app.request("https://example.de/e", {
       headers: { "Accept-Encoding": "br", "If-None-Match": etag },
@@ -248,7 +248,7 @@ describe("compression with conditional, HEAD, Range and skip rules", () => {
 
 describe("compression flags", () => {
   test("compression false keeps the ETag and 304 but never encodes or adds Vary", async () => {
-    const app = appCreate({ responseOptimize: { compression: false } })
+    const app = appCreate({ responseOptimize: { compression: false, etag: "all" } })
     const response = await app.request("https://example.de/f", { headers: { "Accept-Encoding": "br" } })
     expect(response.headers.get("Content-Encoding")).toBeNull()
     expect(response.headers.get("Vary")).toBeNull()

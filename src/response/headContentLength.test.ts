@@ -71,6 +71,7 @@ describe("HEAD Content-Length on dynamic responses", () => {
   test("HEAD carries the GET representation length and etag, and sends no body", async () => {
     const app = bunPagesCreate({
       clientRoot: clientRootCreate({}),
+      responseOptimize: { etag: "all" },
       ssrFetch: () => new Response(html, { headers: htmlHeaders }),
     })
     const get = await app.request("https://example.de/page")
@@ -129,6 +130,7 @@ describe("HEAD Content-Length on dynamic responses", () => {
   test("a HEAD conditional match gets 304 without a length", async () => {
     const app = bunPagesCreate({
       clientRoot: clientRootCreate({}),
+      responseOptimize: { etag: "all" },
       ssrFetch: () => new Response(html, { headers: htmlHeaders }),
     })
     const etag = (await app.request("https://example.de/page")).headers.get("ETag") ?? ""
