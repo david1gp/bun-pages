@@ -67,8 +67,8 @@ with before/after measurements.
    compression interplay, HEAD, Range skip, existing tests green.
 3. [x] Parity check ignore list, README/config docs, independent review of tasks 1–2, `bun run deploy` preflight.
 4. [x] Baseline measurement (in parallel with 1–3): coachingcompany preview before change.
-5. [ ] Commit (conventional), merge to `main`, build `dist`, `bun run release`, cleanup worktree.
-6. [ ] coachingcompany: `bun install`, check its own header code, preview deploy, health, re-measure, compare.
+5. [x] Commit (conventional), merge to `main`, build `dist`, `bun run release`, cleanup worktree.
+6. [x] coachingcompany: `bun install`, check its own header code, preview deploy, health, re-measure, compare.
 7. [ ] Roll out to filmschauspielschule, eventoren, allgroups-chat, semesterkur (preview deploy + quick measurement each).
 
 ## Measurement method
@@ -90,3 +90,12 @@ median of 10 runs. Record `content-encoding`, `etag`, `cf-cache-status`, `vary`.
   entries, brotli q9 above 1 MiB static, 32 MiB static compression cap; parity check already allowlists headers; README updated.
 - Decision: buffering is only for the ETag step. Responses that get no ETag (no-store, `etag:false`) must stream-compress
   (peek `compressionMinBytes` only) to keep SSR TTFB. Done (task 3b, 192 tests): per-chunk flush in stream compression; first byte ~3-4 ms for br/zstd/gzip.
+- Task 5 done: released v0.6.0 (tag `v0.6.0`, commit `b77cc6c`, npm published), `dist/` rebuilt on main, worktree removed.
+- Task 6 done: coachingcompany preview on 0.6.0 (no project changes needed; `file:` dep has no version pin, so consumers
+  just `bun install` + `bun run preview:deploy`). Wire bytes −66…−88%, 304s for assets, Caddy passes encoding through.
+  Localhost HTML TTFB +5…10 ms (host noisy, load ~3.5). Results `/tmp/perf/coachingcompany-after.md`.
+- Task 6b done (`/tmp/perf/coachingcompany-controlled.md`): page bundle (`/`+JS+CSS) 377 KB → 70 KB; modeled 10 Mbit/s
+  405 → 166 ms (−59%), 50 Mbit/s 164 → 121 ms (−26%); throughput unchanged. 159 KB HTML CPU: zstd3 0.6 ms / 27.3 KB,
+  gzip6 1.6 ms / 29.4 KB, br5 3.2 ms / 24.5 KB. Browser check OK (renders, nav, mobile, no console errors).
+- Decision (task 6c, release 0.6.1): dynamic (non-static) responses prefer zstd > br > gzip on q-ties and use brotli
+  quality 4; static keeps br > zstd > gzip (cached, max ratio). Then redeploy coachingcompany, then task 7.
