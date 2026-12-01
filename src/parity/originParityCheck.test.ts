@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { Server } from "bun"
+import { gzipSync } from "node:zlib"
 import { originParityCheck } from "./originParityCheck.js"
 
 function serverStart(handler: (request: Request) => Response): Server<undefined> {
@@ -81,6 +82,34 @@ describe("originParityCheck", () => {
     } finally {
       textA.stop()
       textB.stop()
+    }
+  })
+
+  test("ignores etag, last-modified, content-encoding, content-length and vary differences", async () => {
+    const body = "same body ".repeat(200)
+    const origin = serverStart((request) => {
+      const gzip = /gzip/.test(request.headers.get("accept-encoding") ?? "")
+      return new Response(gzip ? gzipSync(body) : body, {
+        headers: {
+          ...plainHeaders,
+          ETag: 'W/"abc"',
+          "Last-Modified": "Tue, 01 Dec 2026 00:00:00 GMT",
+          Vary: "Accept-Encoding",
+          ...(gzip ? { "Content-Encoding": "gzip" } : {}),
+        },
+      })
+    })
+    const pages = serverStart(() => new Response(body, { headers: { ...plainHeaders, ETag: '"pages-strong"' } }))
+    try {
+      const result = await originParityCheck({
+        baseUrlA: baseUrl(origin),
+        baseUrlB: baseUrl(pages),
+        paths: ["/app.js"],
+      })
+      expect(result.success && result.data).toEqual([])
+    } finally {
+      origin.stop()
+      pages.stop()
     }
   })
 
