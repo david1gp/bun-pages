@@ -111,4 +111,6 @@ median of 10 runs. Record `content-encoding`, `etag`, `cf-cache-status`, `vary`.
   static files + conditional (304) handling for any response that already carries an ETag (app-set); NO body buffering
   for a dynamic ETag. `"all"` = previous behavior (buffer + body-hash dynamic ETag). `true` = alias of `"static"`.
   `false` = no ETag/304. Dynamic responses then stream-compress (existing no-ETag path).
-- Then task 8: redeploy all five consumers on the final version and verify HEAD/encodings.
+- Task 7b done: v0.7.0 released.
+- Task 8 done: all five previews on 0.7.0; HTML zstd/br without ETag, assets br + ETag + 304, HEAD = GET headers
+  (incl. coachingcompany `/sitemap.xml`), no new `SSR_STREAM_ABANDONED`. Final timings `/tmp/perf/final-*.md`.
