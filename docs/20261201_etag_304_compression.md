@@ -39,7 +39,7 @@ with before/after measurements.
   methods, `Range` requests, responses already having `Content-Encoding`, `Cache-Control: no-store` (no ETag), 204/205/304,
   `text/event-stream`, bodies without content-type.
 - Static ETag: weak `W/"<size hex>-<mtimeMs hex>"` + `Last-Modified` from `Bun.file`, set in static response creation.
-- Dynamic ETag (SSR, routes, anything without ETag): buffer the body if `Content-Length` unknown or ≤
+- Dynamic ETag (opt-in via `etag: "all"` since v0.7.0; SSR, routes, anything without ETag): buffer the body if `Content-Length` unknown or ≤
   `dynamicBufferMaxBytes` (default 2 MiB); if it exceeds the limit while reading, stream the rest through untouched (no
   ETag, still may compress via stream). ETag = weak `W/"<Bun.hash(body) hex>"`. Do not overwrite an existing ETag.
 - Conditional: `If-None-Match` (list, `*`, weak comparison) wins over `If-Modified-Since` (only when no INM and
@@ -69,7 +69,7 @@ with before/after measurements.
 4. [x] Baseline measurement (in parallel with 1–3): coachingcompany preview before change.
 5. [x] Commit (conventional), merge to `main`, build `dist`, `bun run release`, cleanup worktree.
 6. [x] coachingcompany: `bun install`, check its own header code, preview deploy, health, re-measure, compare.
-7. [ ] Roll out to filmschauspielschule, eventoren, allgroups-chat, semesterkur (preview deploy + quick measurement each).
+7. [x] Roll out to filmschauspielschule, eventoren, allgroups-chat, semesterkur (preview deploy + quick measurement each).
 
 ## Measurement method
 
@@ -97,5 +97,18 @@ median of 10 runs. Record `content-encoding`, `etag`, `cf-cache-status`, `vary`.
 - Task 6b done (`/tmp/perf/coachingcompany-controlled.md`): page bundle (`/`+JS+CSS) 377 KB → 70 KB; modeled 10 Mbit/s
   405 → 166 ms (−59%), 50 Mbit/s 164 → 121 ms (−26%); throughput unchanged. 159 KB HTML CPU: zstd3 0.6 ms / 27.3 KB,
   gzip6 1.6 ms / 29.4 KB, br5 3.2 ms / 24.5 KB. Browser check OK (renders, nav, mobile, no console errors).
-- Decision (task 6c, release 0.6.1): dynamic (non-static) responses prefer zstd > br > gzip on q-ties and use brotli
-  quality 4; static keeps br > zstd > gzip (cached, max ratio). Then redeploy coachingcompany, then task 7.
+- Done (task 6c, released v0.6.1, coachingcompany redeployed; `/` → zstd, Safari-style → br, CSS → br): dynamic (non-static) responses prefer zstd > br > gzip on q-ties and use brotli
+  quality 4; static keeps br > zstd > gzip (cached, max ratio).
+- Task 7 done: all five previews on 0.6.1, no consumer code changes needed. Side fixes in consumers: fss stale test,
+  semesterkur + eventoren obsolete tanstack patches, allgroups-chat catalog/assets tests, allgroups preview data restore.
+- v0.6.2: HEAD keeps the representation Content-Length (static via `file.size`, dynamic by reading the body up to
+  `dynamicBufferMaxBytes`, which also stops `SSR_STREAM_ABANDONED` on HEAD). `responseOptimize: false` keeps old SSR HEAD.
+- v0.6.3: SSR HEAD rendered as GET. v0.6.4: every HEAD (all routes, incl. consumer `routes`) is dispatched as GET
+  through the whole pipeline and answered with the GET headers (incl. Content-Encoding/encoded length), no body.
+- Research: TanStack Router serializes `match.updatedAt` (`u:` = Date.now()) into every SSR payload; no option controls
+  it and zeroing it changes hydration (staleness/GC). Body-hash ETags on SSR HTML therefore never match.
+- Decision (task 7b, v0.7.0): `responseOptimize.etag?: boolean | "static" | "all"`, default `"static"` = validators for
+  static files + conditional (304) handling for any response that already carries an ETag (app-set); NO body buffering
+  for a dynamic ETag. `"all"` = previous behavior (buffer + body-hash dynamic ETag). `true` = alias of `"static"`.
+  `false` = no ETag/304. Dynamic responses then stream-compress (existing no-ETag path).
+- Then task 8: redeploy all five consumers on the final version and verify HEAD/encodings.
