@@ -1,0 +1,27 @@
+import { acceptEncodingNegotiate } from "./acceptEncodingNegotiate.js"
+import type { CompressionContext } from "./CompressionContext.js"
+import { responseDynamicCompressApply } from "./responseDynamicCompressApply.js"
+import { responseStaticCompressApply } from "./responseStaticCompressApply.js"
+import type { StaticMarker } from "./StaticMarker.js"
+
+/**
+ * Compresses a 200 or 404 response for the negotiated `Accept-Encoding`. Static files (carrying a marker) come from the
+ * LRU; everything else is compressed per request. `bodyBuffered` says the ETag step already holds the whole body. HEAD
+ * and identity-only clients get the response unchanged.
+ */
+export async function responseEncodingApply(
+  request: Request,
+  response: Response,
+  marker: StaticMarker | null,
+  context: CompressionContext,
+  bodyBuffered: boolean,
+): Promise<Response> {
+  if (request.method !== "GET") return response
+  if (response.status !== 200 && response.status !== 404) return response
+  const encoding = acceptEncodingNegotiate(request.headers.get("accept-encoding"))
+  if (encoding === null) return response
+  if (marker !== null) {
+    return responseStaticCompressApply(response, marker, encoding, context.minBytes, context.cache)
+  }
+  return responseDynamicCompressApply(response, encoding, context.minBytes, context.dynamicBufferMaxBytes, bodyBuffered)
+}

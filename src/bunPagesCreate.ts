@@ -12,6 +12,8 @@ import { notFoundResponseCreate } from "./static/notFoundResponseCreate.js"
 import { staticFirstMatches } from "./static/staticFirstMatches.js"
 import { staticResponseCreate } from "./static/staticResponseCreate.js"
 import { ssrEdgeCacheApply } from "./ssr/ssrEdgeCacheApply.js"
+import { responseOptimizeMiddleware } from "./response/responseOptimizeMiddleware.js"
+import type { StaticResponseOptions } from "./static/StaticResponseOptions.js"
 
 /**
  * Builds the origin Hono app. Pipeline: health → host redirects → redirect rules
@@ -28,7 +30,16 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
   app.fetch = ((request: Request, env?: unknown, executionCtx?: unknown) =>
     honoFetch(requestPublicCreate(request), env as never, executionCtx as never)) as typeof app.fetch
 
-  // Outer middleware post-processes last: noindex must override header rules on non-canonical hosts.
+  // Outermost middleware post-processes last: ETag/304 must see every header, noindex must override header rules
+  // on non-canonical hosts.
+  const responseOptimize = config.responseOptimize === false ? undefined : (config.responseOptimize ?? {})
+  // Static responses carry validators only when etag is on, and the internal marker only when compression is on.
+  // The marker is always stripped by the middleware, so it is never sent when the middleware is off.
+  const staticOptions: StaticResponseOptions = {
+    validators: responseOptimize !== undefined && responseOptimize.etag !== false,
+    marker: responseOptimize !== undefined && responseOptimize.compression !== false,
+  }
+  if (responseOptimize !== undefined) app.use(responseOptimizeMiddleware(responseOptimize))
   app.use(noindexMiddleware(config.canonicalHost))
   const headerRules = config.headerRules ?? []
   const applyStaticHeaders = (response: Response, pathname: string): Response =>
@@ -39,14 +50,14 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
     app.use(hostRedirectMiddleware(config.hostRedirects))
   }
   if (config.redirectRules !== undefined)
-    redirectRulesRegister(app, config.redirectRules, clientRoot, applyStaticHeaders)
+    redirectRulesRegister(app, config.redirectRules, clientRoot, applyStaticHeaders, staticOptions)
   config.routes?.(app)
 
   app.all("*", async (c) => {
     const url = new URL(c.req.url)
     const isStaticMethod = c.req.method === "GET" || c.req.method === "HEAD"
     if (isStaticMethod && config.staticFirst !== undefined && staticFirstMatches(config.staticFirst, url.pathname)) {
-      const staticFirst = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method)
+      const staticFirst = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method, staticOptions)
       if (staticFirst !== null) return applyStaticHeaders(staticFirst, url.pathname)
     }
     if (config.ssrFetch !== undefined) {
@@ -61,7 +72,7 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
         return config.ssrEdgeCache ? ssrEdgeCacheApply(ssrResponse, c, config.ssrEdgeCache) : ssrResponse
       }
       if (isStaticMethod) {
-        const fallback = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method)
+        const fallback = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method, staticOptions)
         if (fallback !== null) {
           try {
             await ssrResponse.body?.cancel()
@@ -78,11 +89,14 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
         // A discarded or locked stream must not prevent serving the fallback.
       }
     } else if (isStaticMethod) {
-      const staticOnly = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method)
+      const staticOnly = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method, staticOptions)
       if (staticOnly !== null) return applyStaticHeaders(staticOnly, url.pathname)
     }
-    return notFoundResponseCreate(clientRoot, config.spaFallback, (response) =>
-      applyStaticHeaders(response, url.pathname),
+    return notFoundResponseCreate(
+      clientRoot,
+      config.spaFallback,
+      (response) => applyStaticHeaders(response, url.pathname),
+      staticOptions,
     )
   })
   return app

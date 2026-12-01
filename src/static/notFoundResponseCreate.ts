@@ -1,18 +1,25 @@
+import { staticFileHeadersCreate } from "./staticFileHeadersCreate.js"
 import { staticPathResolve } from "./staticPathResolve.js"
+import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 
-/** Final fallback: `404.html` with status 404, else the SPA shell with 200, else a plain-text 404. */
+/**
+ * Final fallback: `404.html` with status 404, else the SPA shell with 200, else a plain-text 404.
+ * `options` adds validators and the compression marker to the file-based responses (default: neither).
+ */
 export function notFoundResponseCreate(
   clientRoot: string,
   spaFallback?: string,
   staticResponseTransform: (response: Response) => Response = (response) => response,
+  options: StaticResponseOptions = { validators: false, marker: false },
 ): Promise<Response> {
-  return notFoundResponseRun(clientRoot, spaFallback, staticResponseTransform)
+  return notFoundResponseRun(clientRoot, spaFallback, staticResponseTransform, options)
 }
 
 async function notFoundResponseRun(
   clientRoot: string,
   spaFallback: string | undefined,
   staticResponseTransform: (response: Response) => Response,
+  options: StaticResponseOptions,
 ): Promise<Response> {
   const notFoundPath = staticPathResolve(clientRoot, "/404.html")
   if (notFoundPath !== null) {
@@ -21,7 +28,7 @@ async function notFoundResponseRun(
       return staticResponseTransform(
         new Response(notFoundFile, {
           status: 404,
-          headers: { "Content-Type": notFoundFile.type || "text/html" },
+          headers: staticFileHeadersCreate(notFoundFile, notFoundPath, "text/html", options),
         }),
       )
     }
@@ -35,7 +42,7 @@ async function notFoundResponseRun(
         return staticResponseTransform(
           new Response(fallbackFile, {
             status: 200,
-            headers: { "Content-Type": fallbackFile.type || "text/html" },
+            headers: staticFileHeadersCreate(fallbackFile, fallbackPath, "text/html", options),
           }),
         )
       }

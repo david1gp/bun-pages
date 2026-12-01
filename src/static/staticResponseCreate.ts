@@ -1,16 +1,22 @@
 import type { CleanUrlResult } from "./CleanUrlResult.js"
 import { cleanUrlRewrite } from "./cleanUrlRewrite.js"
+import { staticFileHeadersCreate } from "./staticFileHeadersCreate.js"
 import { staticPathResolve } from "./staticPathResolve.js"
+import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 
-/** Serves a static file for a GET/HEAD request pathname (clean URLs, 308 canonical redirects), or `null` on a miss. */
+/**
+ * Serves a static file for a GET/HEAD request pathname (clean URLs, 308 canonical redirects), or `null` on a miss.
+ * `options` adds the weak ETag and `Last-Modified` headers and the internal compression marker; the default adds neither.
+ */
 export function staticResponseCreate(
   clientRoot: string,
   pathname: string,
   search: string,
   method: string,
+  options: StaticResponseOptions = { validators: false, marker: false },
 ): Promise<Response | null> {
   if (method !== "GET" && method !== "HEAD") return Promise.resolve(null)
-  return staticResponseRun(clientRoot, pathname, search, method)
+  return staticResponseRun(clientRoot, pathname, search, method, options)
 }
 
 async function staticResponseRun(
@@ -18,6 +24,7 @@ async function staticResponseRun(
   pathname: string,
   search: string,
   method: string,
+  options: StaticResponseOptions,
 ): Promise<Response | null> {
   const rewrite: CleanUrlResult = await cleanUrlRewrite(pathname, async (subpath) => {
     const path = staticPathResolve(clientRoot, subpath)
@@ -31,8 +38,7 @@ async function staticResponseRun(
   if (path === null) return null
   const file = Bun.file(path)
   if (!(await file.exists())) return null
-  const headers = new Headers()
-  headers.set("Content-Type", file.type || "application/octet-stream")
+  const headers = staticFileHeadersCreate(file, path, "application/octet-stream", options)
   if (method === "HEAD") return new Response(null, { status: 200, headers })
   return new Response(file, { status: 200, headers })
 }

@@ -1,4 +1,5 @@
 import type { Hono } from "hono"
+import type { StaticResponseOptions } from "../static/StaticResponseOptions.js"
 import { staticResponseCreate } from "../static/staticResponseCreate.js"
 import type { HttpRedirectRule } from "./HttpRedirectRule.js"
 import { redirectRuleTargetResolve } from "./redirectRuleTargetResolve.js"
@@ -9,6 +10,7 @@ export function redirectRulesRegister(
   rules: readonly HttpRedirectRule[],
   clientRoot?: string,
   staticResponseTransform: (response: Response, pathname: string) => Response = (response) => response,
+  staticOptions?: StaticResponseOptions,
 ): void {
   if (rules.length === 0) return
   app.use(async (c, next) => {
@@ -23,9 +25,9 @@ export function redirectRulesRegister(
           return next()
         }
         // A rewrite is a fallback for this URL; don't hide a real file or its canonical redirect.
-        const existing = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method)
+        const existing = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method, staticOptions)
         if (existing !== null) return staticResponseTransform(existing, url.pathname)
-        const rewritten = await staticResponseCreate(clientRoot, target, "", c.req.method)
+        const rewritten = await staticResponseCreate(clientRoot, target, "", c.req.method, staticOptions)
         if (rewritten?.status === 200) return staticResponseTransform(rewritten, url.pathname)
         return next()
       }
