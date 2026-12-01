@@ -51,10 +51,28 @@ describe("negotiated compression of dynamic responses", () => {
     })
   }
 
-  test("prefers br, honors q=0 and falls back to identity", async () => {
+  test("on equal q-values a dynamic response prefers zstd, then br, then gzip", async () => {
     const app = appCreate()
-    const prefersBr = await app.request("https://example.de/p", { headers: { "Accept-Encoding": "gzip, br" } })
-    expect(prefersBr.headers.get("Content-Encoding")).toBe("br")
+    const all = await app.request("https://example.de/p", { headers: { "Accept-Encoding": "gzip, br, zstd" } })
+    expect(all.headers.get("Content-Encoding")).toBe("zstd")
+    expect(await decodedText(all, "zstd")).toBe(html)
+    const noZstd = await app.request("https://example.de/p", { headers: { "Accept-Encoding": "gzip, br" } })
+    expect(noZstd.headers.get("Content-Encoding")).toBe("br")
+    expect(await decodedText(noZstd, "br")).toBe(html)
+  })
+
+  test("a q-value beats the dynamic tie order, and q=0 refuses", async () => {
+    const app = appCreate()
+    const lowZstd = await app.request("https://example.de/p", {
+      headers: { "Accept-Encoding": "zstd;q=0.5, br;q=0.9" },
+    })
+    expect(lowZstd.headers.get("Content-Encoding")).toBe("br")
+    const refusesZstd = await app.request("https://example.de/p", { headers: { "Accept-Encoding": "zstd;q=0, br" } })
+    expect(refusesZstd.headers.get("Content-Encoding")).toBe("br")
+  })
+
+  test("honors q=0 and falls back to identity", async () => {
+    const app = appCreate()
     const refusesBr = await app.request("https://example.de/p", { headers: { "Accept-Encoding": "br;q=0, gzip" } })
     expect(refusesBr.headers.get("Content-Encoding")).toBe("gzip")
     const none = await app.request("https://example.de/p", { headers: { "Accept-Encoding": "deflate" } })
@@ -269,6 +287,20 @@ describe("compression of static files", () => {
     expect(response.headers.get("X-Bun-Pages-Static")).toBeNull()
     expect(response.headers.get("Vary")).toBe("Accept-Encoding")
     expect(await decodedText(response, "gzip")).toBe(js)
+  })
+
+  test("on equal q-values a static file prefers br, then zstd, then gzip", async () => {
+    const js = "console.log('static order');\n".repeat(400)
+    const app = bunPagesCreate({ clientRoot: clientRootCreate({ "/assets/order.js": js }), ssrFetch: noFallback })
+    const all = await app.request("https://example.de/assets/order.js", {
+      headers: { "Accept-Encoding": "gzip, zstd, br" },
+    })
+    expect(all.headers.get("Content-Encoding")).toBe("br")
+    const noBr = await app.request("https://example.de/assets/order.js", {
+      headers: { "Accept-Encoding": "gzip, zstd" },
+    })
+    expect(noBr.headers.get("Content-Encoding")).toBe("zstd")
+    expect(await decodedText(noBr, "zstd")).toBe(js)
   })
 
   test("the ETag of a static file is the same for identity and every encoding", async () => {

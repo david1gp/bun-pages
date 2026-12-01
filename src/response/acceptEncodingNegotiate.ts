@@ -1,13 +1,14 @@
 import type { ResponseEncoding } from "./ResponseEncoding.js"
 
-const preferenceOrder: readonly ResponseEncoding[] = ["br", "zstd", "gzip"]
-
 /**
- * Picks the response coding for an `Accept-Encoding` value: the highest q-value among `br`, `zstd`, `gzip`, where an
- * explicit coding beats `*` and `q=0` means refused. Ties go to the server preference order. Returns `null` (identity)
- * when nothing is acceptable or the header is missing.
+ * Picks the response coding for an `Accept-Encoding` value: the highest q-value among the codings in `preference`, where
+ * an explicit coding beats `*` and `q=0` means refused. Ties go to the earlier entry of `preference` (see
+ * `encodingPreferenceOf`). Returns `null` (identity) when nothing is acceptable or the header is missing.
  */
-export function acceptEncodingNegotiate(header: string | null): ResponseEncoding | null {
+export function acceptEncodingNegotiate(
+  header: string | null,
+  preference: readonly ResponseEncoding[],
+): ResponseEncoding | null {
   if (header === null) return null
   const explicit = new Map<string, number>()
   let wildcard: number | undefined
@@ -21,7 +22,7 @@ export function acceptEncodingNegotiate(header: string | null): ResponseEncoding
   }
   let best: ResponseEncoding | null = null
   let bestQuality = 0
-  for (const encoding of preferenceOrder) {
+  for (const encoding of preference) {
     const quality = explicit.get(encoding) ?? wildcard ?? 0
     if (quality > bestQuality) {
       best = encoding

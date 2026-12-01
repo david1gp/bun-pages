@@ -119,13 +119,13 @@ bunPagesCreate({
 |---|---|---|
 | `responseOptimize` | enabled | `false` restores the exact previous behavior (no ETag, no 304, no compression, no `Vary`) |
 | `etag` | `true` | Static files: `W/"<size>-<mtime>"` and `Last-Modified`. Dynamic 200s: `W/"<hash of body>"`, an existing ETag is kept. `If-None-Match` (list, `*`, weak comparison) returns `304`; `If-Modified-Since` is used when there is no `If-None-Match` |
-| `compression` | `true` | Negotiated `br` > `zstd` > `gzip` (`q=0` refuses a coding). Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
+| `compression` | `true` | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
 | `compressionMinBytes` | `1024` | Bodies smaller than this are not compressed |
 | `dynamicBufferMaxBytes` | `2097152` | Largest dynamic body buffered for its ETag, and for compression when its length is declared. A larger body is streamed through without an ETag, and compressed as it streams |
 
 How it behaves:
 
-- **Compression levels:** static files use brotli 11 (9 above 1 MiB), zstd 10, gzip 9. Dynamic responses use brotli 5, zstd 3, gzip 6. Static files above 32 MiB are not compressed.
+- **Compression levels:** static files use brotli 11 (9 above 1 MiB), zstd 10, gzip 9. Dynamic responses use brotli 4, zstd 3, gzip 6 (zstd is preferred for dynamic bodies because it is the fastest to compress: on a 159 KB HTML page, zstd 3 took 0.6 ms for 27.3 KB, brotli 5 took 3.2 ms for 24.5 KB, gzip 6 took 1.6 ms for 29.4 KB). Clients without zstd, such as Safari, still get `br`. Static files above 32 MiB are not compressed.
 - **Vary:** compressible responses (`text/*`, JSON, XML, JavaScript, SVG, wasm, `*+json`, `*+xml`) get `Vary: Accept-Encoding`, even when they are sent uncompressed, so caches never mix encodings. The ETag is the same weak validator for every encoding.
 - **304:** keeps `ETag`, `Last-Modified`, `Cache-Control`, `CDN-Cache-Control`, `Expires`, `Vary`, `Set-Cookie` and `X-Robots-Tag`, and drops `Content-Type`, `Content-Length` and `Content-Encoding`.
 - **Streaming:** a dynamic body is buffered only to compute its ETag. A body without an ETag (for example `Cache-Control: no-store` SSR, or `etag: false`) is not held back: the origin reads up to `compressionMinBytes` to decide, then compresses each chunk as it arrives, so the first bytes reach the client with the first chunk. A first chunk smaller than `compressionMinBytes` waits until the body reaches that size or ends.

@@ -32,7 +32,10 @@ export type BunPagesConfig = {
          * kept), and `304 Not Modified` for matching `If-None-Match` / `If-Modified-Since` on GET and HEAD. Default `true`.
          */
         readonly etag?: boolean
-        /** Negotiated `br` / `zstd` / `gzip` for compressible bodies. Default `true`. */
+        /**
+         * Negotiated `br` / `zstd` / `gzip` for compressible bodies. Ties on `Accept-Encoding` q-values: static files prefer
+         * `br`, dynamic bodies prefer `zstd` (fastest to compress). Default `true`.
+         */
         readonly compression?: boolean
         /** Smallest body in bytes that is worth compressing. Default `1024`. */
         readonly compressionMinBytes?: number
