@@ -8,6 +8,7 @@ import { headerRulesMiddleware } from "./rules/headerRulesMiddleware.js"
 import { headerRulesApply } from "./rules/headerRulesApply.js"
 import { redirectRulesRegister } from "./rules/redirectRulesRegister.js"
 import { requestPublicCreate } from "./request/requestPublicCreate.js"
+import { requestSsrCreate } from "./request/requestSsrCreate.js"
 import { notFoundResponseCreate } from "./static/notFoundResponseCreate.js"
 import { staticFirstMatches } from "./static/staticFirstMatches.js"
 import { staticResponseCreate } from "./static/staticResponseCreate.js"
@@ -63,7 +64,10 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
     if (config.ssrFetch !== undefined) {
       let ssrResponse: Response
       try {
-        ssrResponse = await config.ssrFetch(c.req.raw)
+        // With response optimization on, a HEAD is rendered as GET: SSR frameworks drop HEAD bodies, and the middleware
+        // needs the body for Content-Length (and then drops it itself). `responseOptimize: false` keeps the old call.
+        const ssrRequest = responseOptimize === undefined ? c.req.raw : requestSsrCreate(c.req.raw)
+        ssrResponse = await config.ssrFetch(ssrRequest)
       } catch (error) {
         console.error("[bun-pages] ssrFetch threw", error)
         return c.text("SSR handler failed", 500)
