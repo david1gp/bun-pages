@@ -10,6 +10,7 @@ import { responseCompressEligible } from "./responseCompressEligible.js"
 import { responseConditionalApply } from "./responseConditionalApply.js"
 import { responseDynamicEtagApply } from "./responseDynamicEtagApply.js"
 import { responseEncodingApply } from "./responseEncodingApply.js"
+import { responseHeadApply } from "./responseHeadApply.js"
 import { responseOptimizeEligible } from "./responseOptimizeEligible.js"
 import { responseVaryAcceptEncodingAdd } from "./responseVaryAcceptEncodingAdd.js"
 import { staticMarkerTake } from "./staticMarkerTake.js"
@@ -22,11 +23,12 @@ const defaultStaticCacheMaxBytes = 64 * 1024 * 1024
 /**
  * Outermost response step, registered before `noindexMiddleware` so it sees the final headers. Order: strip the internal
  * static marker, add `Vary: Accept-Encoding` to compressible responses (even when not compressed, and even for Range
- * or HEAD requests), add a weak ETag to buffered dynamic 200 bodies (static files already carry theirs), answer
- * matching conditional GET/HEAD requests with `304 Not Modified`, then compress GET bodies (after the 304 step, so a
- * 304 is never compressed). A dynamic body is buffered only by the ETag step, so an untouched stream (no ETag step,
- * or `etag: false`, e.g. `no-store` SSR) is compressed as it streams. `cache` holds compressed static bodies; each app
- * gets its own by default.
+ * or HEAD requests), then for HEAD read the body and set its `Content-Length` (and a weak ETag), since Hono drops the
+ * body of a HEAD response. For GET, add a weak ETag to buffered dynamic 200 bodies (static files already carry theirs).
+ * Answer matching conditional GET/HEAD requests with `304 Not Modified`, then compress GET bodies (after the 304 step,
+ * so a 304 is never compressed). A dynamic GET body is buffered only by the ETag step, so an untouched stream (no ETag
+ * step, or `etag: false`, e.g. `no-store` SSR) is compressed as it streams. `cache` holds compressed static bodies;
+ * each app gets its own by default.
  */
 export function responseOptimizeMiddleware(
   options: ResponseOptimizeEnabled,
@@ -46,15 +48,26 @@ export function responseOptimizeMiddleware(
     const request = c.req.raw
     const compressible = compressionEnabled && responseCompressEligible(c.res)
     if (compressible) contextResponseReplace(c, responseVaryAcceptEncodingAdd(c.res))
-    if (!requestOptimizeEligible(request)) return
     let response = c.res
+    const optimizable = requestOptimizeEligible(request)
+    if (request.method === "HEAD") {
+      const etagWanted =
+        optimizable && etagEnabled && responseOptimizeEligible(response) && !response.headers.has("etag")
+      response = await responseHeadApply(response, context.dynamicBufferMaxBytes, etagWanted)
+    }
+    if (!optimizable) {
+      if (response !== c.res) contextResponseReplace(c, response)
+      return
+    }
     let bodyBuffered = false
-    if (etagEnabled && responseOptimizeEligible(response)) {
+    if (request.method === "GET" && etagEnabled && responseOptimizeEligible(response)) {
       if (!response.headers.has("etag")) {
-        response = await responseDynamicEtagApply(response, context.dynamicBufferMaxBytes, request.method === "GET")
+        response = await responseDynamicEtagApply(response, context.dynamicBufferMaxBytes)
         // The ETag step adds an ETag only when it buffered the whole body; an overflow streams through without one.
         bodyBuffered = response.headers.has("etag")
       }
+    }
+    if (etagEnabled && responseOptimizeEligible(response)) {
       response = await responseConditionalApply(request, response)
     }
     if (compressible) response = await responseEncodingApply(request, response, marker, context, bodyBuffered)

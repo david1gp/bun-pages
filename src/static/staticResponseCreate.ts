@@ -39,6 +39,10 @@ async function staticResponseRun(
   const file = Bun.file(path)
   if (!(await file.exists())) return null
   const headers = staticFileHeadersCreate(file, path, "application/octet-stream", options)
-  if (method === "HEAD") return new Response(null, { status: 200, headers })
+  if (method === "HEAD") {
+    // HEAD sends no body, so the representation length is the file size; Bun would otherwise write `Content-Length: 0`.
+    headers.set("Content-Length", String(file.size))
+    return new Response(null, { status: 200, headers })
+  }
   return new Response(file, { status: 200, headers })
 }
