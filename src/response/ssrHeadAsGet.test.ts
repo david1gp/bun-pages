@@ -51,6 +51,33 @@ describe("HEAD through an SSR handler that strips HEAD bodies", () => {
     expect(seenHeaders).toEqual(["lang=de"])
   })
 
+  test("HEAD through a project route that strips HEAD bodies gets the GET headers and length, and the route saw GET", async () => {
+    const seen: string[] = []
+    const xml = "<urlset>" + "<url><loc>https://example.de/a</loc></url>".repeat(200) + "</urlset>"
+    const app = bunPagesCreate({
+      clientRoot: clientRoot(),
+      ssrFetch: () => new Response("gone", { status: 404 }),
+      routes: (routes) => {
+        routes.get("/sitemap.xml", (c) => {
+          seen.push(c.req.method)
+          // Mimics a framework handler: it drops the body of a HEAD request.
+          if (c.req.method === "HEAD") return new Response(null, { headers: { "Content-Type": "application/xml" } })
+          return new Response(xml, { headers: { "Content-Type": "application/xml" } })
+        })
+      },
+    })
+    const get = await app.request("https://example.de/sitemap.xml")
+    const getBytes = new TextEncoder().encode(xml).byteLength
+    expect(await get.text()).toBe(xml)
+    const head = await app.request("https://example.de/sitemap.xml", { method: "HEAD" })
+    expect(head.status).toBe(200)
+    expect(head.headers.get("Content-Type")).toBe("application/xml")
+    expect(head.headers.get("Content-Length")).toBe(String(getBytes))
+    expect(head.headers.get("ETag")).toBe(get.headers.get("ETag"))
+    expect(await head.text()).toBe("")
+    expect(seen).toEqual(["GET", "GET"])
+  })
+
   test("responseOptimize false keeps the HEAD request for the handler", async () => {
     const seen: string[] = []
     const app = bunPagesCreate({

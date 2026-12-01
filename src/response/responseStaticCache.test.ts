@@ -85,7 +85,7 @@ describe("static compressed cache", () => {
     expect(staticMarkerPending.size).toBe(before)
   })
 
-  test("a HEAD request never compresses or loads the cache", async () => {
+  test("a HEAD request never reaches the response steps here, so it never compresses or loads the cache", async () => {
     const cache = new CompressedBytesLru(64 * 1024 * 1024)
     const { app } = staticAppCreate({ "/app.js": js }, cache)
     const head = await app.request("https://example.de/app.js", {
@@ -93,7 +93,6 @@ describe("static compressed cache", () => {
       headers: { "Accept-Encoding": "br" },
     })
     expect(head.headers.get("Content-Encoding")).toBeNull()
-    expect(head.headers.get("Vary")).toBe("Accept-Encoding")
     expect(cache.loadCount).toBe(0)
   })
 })

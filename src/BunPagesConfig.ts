@@ -40,9 +40,10 @@ export type BunPagesConfig = {
         /** Smallest body in bytes that is worth compressing. Default `1024`. */
         readonly compressionMinBytes?: number
         /**
-         * Largest dynamic body buffered to compute its ETag, in bytes. Larger bodies, or bodies that exceed the limit
-         * while reading, are streamed through without an ETag. Bodies without an ETag are compressed as they stream, and
-         * only buffered for compression when their length is declared. Default `2097152` (2 MiB).
+         * Largest dynamic body buffered to compute its ETag, in bytes, and read to give a HEAD its `Content-Length`.
+         * Larger bodies, or bodies that exceed the limit while reading, are streamed through without an ETag. Bodies
+         * without an ETag are compressed as they stream, and only buffered for compression when their length is declared.
+         * Default `2097152`.
          */
         readonly dynamicBufferMaxBytes?: number
       }

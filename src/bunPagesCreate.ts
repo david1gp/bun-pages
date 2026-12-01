@@ -7,12 +7,13 @@ import { noindexMiddleware } from "./host/noindexMiddleware.js"
 import { headerRulesMiddleware } from "./rules/headerRulesMiddleware.js"
 import { headerRulesApply } from "./rules/headerRulesApply.js"
 import { redirectRulesRegister } from "./rules/redirectRulesRegister.js"
+import { requestHeadAsGetFetch } from "./request/requestHeadAsGetFetch.js"
 import { requestPublicCreate } from "./request/requestPublicCreate.js"
-import { requestSsrCreate } from "./request/requestSsrCreate.js"
 import { notFoundResponseCreate } from "./static/notFoundResponseCreate.js"
 import { staticFirstMatches } from "./static/staticFirstMatches.js"
 import { staticResponseCreate } from "./static/staticResponseCreate.js"
 import { ssrEdgeCacheApply } from "./ssr/ssrEdgeCacheApply.js"
+import { defaultDynamicBufferMaxBytes } from "./response/defaultDynamicBufferMaxBytes.js"
 import { responseOptimizeMiddleware } from "./response/responseOptimizeMiddleware.js"
 import type { StaticResponseOptions } from "./static/StaticResponseOptions.js"
 
@@ -27,19 +28,28 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
   const clientRoot = resolve(process.cwd(), config.clientRoot)
   const app = new Hono()
 
-  const honoFetch = app.fetch.bind(app)
-  app.fetch = ((request: Request, env?: unknown, executionCtx?: unknown) =>
-    honoFetch(requestPublicCreate(request), env as never, executionCtx as never)) as typeof app.fetch
-
-  // Outermost middleware post-processes last: ETag/304 must see every header, noindex must override header rules
-  // on non-canonical hosts.
   const responseOptimize = config.responseOptimize === false ? undefined : (config.responseOptimize ?? {})
+  // A HEAD is answered from its GET copy, so every route, SSR and static response sees GET and the HEAD headers and
+  // length match GET (frameworks that strip HEAD bodies still render). `responseOptimize: false` keeps plain Hono HEAD.
+  const dynamicBufferMaxBytes = responseOptimize?.dynamicBufferMaxBytes ?? defaultDynamicBufferMaxBytes
+  const honoFetch = app.fetch.bind(app)
+  app.fetch = ((request: Request, env?: unknown, executionCtx?: unknown) => {
+    const dispatch = (dispatched: Request) => honoFetch(dispatched, env as never, executionCtx as never)
+    const publicRequest = requestPublicCreate(request)
+    if (responseOptimize !== undefined && publicRequest.method === "HEAD") {
+      return requestHeadAsGetFetch(publicRequest, dispatch, dynamicBufferMaxBytes)
+    }
+    return dispatch(publicRequest)
+  }) as typeof app.fetch
+
   // Static responses carry validators only when etag is on, and the internal marker only when compression is on.
   // The marker is always stripped by the middleware, so it is never sent when the middleware is off.
   const staticOptions: StaticResponseOptions = {
     validators: responseOptimize !== undefined && responseOptimize.etag !== false,
     marker: responseOptimize !== undefined && responseOptimize.compression !== false,
   }
+  // Outermost middleware post-processes last: ETag/304 must see every header, noindex must override header rules
+  // on non-canonical hosts.
   if (responseOptimize !== undefined) app.use(responseOptimizeMiddleware(responseOptimize))
   app.use(noindexMiddleware(config.canonicalHost))
   const headerRules = config.headerRules ?? []
@@ -64,10 +74,7 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
     if (config.ssrFetch !== undefined) {
       let ssrResponse: Response
       try {
-        // With response optimization on, a HEAD is rendered as GET: SSR frameworks drop HEAD bodies, and the middleware
-        // needs the body for Content-Length (and then drops it itself). `responseOptimize: false` keeps the old call.
-        const ssrRequest = responseOptimize === undefined ? c.req.raw : requestSsrCreate(c.req.raw)
-        ssrResponse = await config.ssrFetch(ssrRequest)
+        ssrResponse = await config.ssrFetch(c.req.raw)
       } catch (error) {
         console.error("[bun-pages] ssrFetch threw", error)
         return c.text("SSR handler failed", 500)

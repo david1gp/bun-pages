@@ -8,8 +8,8 @@ import type { StaticMarker } from "./StaticMarker.js"
 /**
  * Compresses a 200 or 404 response for the negotiated `Accept-Encoding`. Static files (carrying a marker) come from the
  * LRU and break q-value ties with `br` first; everything else is compressed per request and breaks ties with `zstd`
- * first (faster to compress). `bodyBuffered` says the ETag step already holds the whole body. HEAD and identity-only
- * clients get the response unchanged.
+ * first (faster to compress). `bodyBuffered` says the ETag step already holds the whole body. Identity-only clients get
+ * the response unchanged. A HEAD is never compressed here: it carries the encoding of its GET copy.
  */
 export async function responseEncodingApply(
   request: Request,

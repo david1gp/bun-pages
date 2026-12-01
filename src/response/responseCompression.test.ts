@@ -192,14 +192,24 @@ describe("compression with conditional, HEAD, Range and skip rules", () => {
     expect(await response.text()).toBe("")
   })
 
-  test("HEAD sets ETag and Vary but no Content-Encoding and no body", async () => {
+  test("HEAD carries the GET Content-Encoding and the encoded length, and no body", async () => {
     const app = appCreate()
+    const get = await app.request("https://example.de/h", { headers: { "Accept-Encoding": "br" } })
+    const getBytes = new Uint8Array(await get.arrayBuffer()).byteLength
     const head = await app.request("https://example.de/h", { method: "HEAD", headers: { "Accept-Encoding": "br" } })
     expect(head.status).toBe(200)
-    expect(head.headers.get("ETag")).toMatch(/^W\//)
+    expect(head.headers.get("ETag")).toBe(get.headers.get("ETag"))
     expect(head.headers.get("Vary")).toBe("Accept-Encoding")
-    expect(head.headers.get("Content-Encoding")).toBeNull()
+    expect(head.headers.get("Content-Encoding")).toBe("br")
+    expect(head.headers.get("Content-Length")).toBe(String(getBytes))
     expect(await head.text()).toBe("")
+  })
+
+  test("HEAD without Accept-Encoding carries the identity length", async () => {
+    const app = appCreate()
+    const head = await app.request("https://example.de/h", { method: "HEAD" })
+    expect(head.headers.get("Content-Encoding")).toBeNull()
+    expect(head.headers.get("Content-Length")).toBe(String(new TextEncoder().encode(html).byteLength))
   })
 
   test("Range requests get identity bytes and still Vary", async () => {

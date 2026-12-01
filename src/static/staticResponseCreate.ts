@@ -6,7 +6,8 @@ import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 
 /**
  * Serves a static file for a GET/HEAD request pathname (clean URLs, 308 canonical redirects), or `null` on a miss.
- * `options` adds the weak ETag and `Last-Modified` headers and the internal compression marker; the default adds neither.
+ * The response declares the file size; a HEAD request gets it without a body. `options` adds the weak ETag and
+ * `Last-Modified` headers and the internal compression marker; the default adds neither.
  */
 export function staticResponseCreate(
   clientRoot: string,
@@ -39,10 +40,5 @@ async function staticResponseRun(
   const file = Bun.file(path)
   if (!(await file.exists())) return null
   const headers = staticFileHeadersCreate(file, path, "application/octet-stream", options)
-  if (method === "HEAD") {
-    // HEAD sends no body, so the representation length is the file size; Bun would otherwise write `Content-Length: 0`.
-    headers.set("Content-Length", String(file.size))
-    return new Response(null, { status: 200, headers })
-  }
-  return new Response(file, { status: 200, headers })
+  return new Response(method === "HEAD" ? null : file, { status: 200, headers })
 }

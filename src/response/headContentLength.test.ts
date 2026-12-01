@@ -45,6 +45,28 @@ function renderStreamCreate(text: string, headers: Record<string, string>, state
 type RenderState = { cancelled: boolean; closed: boolean }
 const freshState = (): RenderState => ({ cancelled: false, closed: false })
 
+/** A stream of several chunks that records whether the origin read it to its end or cancelled it. */
+function chunkedStreamCreate(chunks: string[], state: RenderState, headers: Record<string, string>): Response {
+  const encoder = new TextEncoder()
+  let index = 0
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const chunk = chunks[index++]
+        if (chunk === undefined) {
+          state.closed = true
+          return controller.close()
+        }
+        controller.enqueue(encoder.encode(chunk))
+      },
+      cancel() {
+        state.cancelled = true
+      },
+    }),
+    { headers },
+  )
+}
+
 describe("HEAD Content-Length on dynamic responses", () => {
   test("HEAD carries the GET representation length and etag, and sends no body", async () => {
     const app = bunPagesCreate({
@@ -76,18 +98,32 @@ describe("HEAD Content-Length on dynamic responses", () => {
     expect(await head.text()).toBe("")
   })
 
-  test("an SSR body above dynamicBufferMaxBytes is cancelled and gets no Content-Length", async () => {
+  test("an SSR body within dynamicBufferMaxBytes is read to its end and gets its length", async () => {
     const state = freshState()
     const app = bunPagesCreate({
       clientRoot: clientRootCreate({}),
-      responseOptimize: { dynamicBufferMaxBytes: 64 },
+      responseOptimize: { dynamicBufferMaxBytes: htmlBytes + 1 },
       ssrFetch: () => renderStreamCreate(html, htmlHeaders, state),
     })
     const head = await app.request("https://example.de/page", { method: "HEAD" })
-    expect(state.cancelled).toBe(true)
-    expect(head.headers.get("Content-Length")).toBeNull()
-    expect(head.headers.get("Transfer-Encoding")).toBe("chunked")
+    expect(state.closed).toBe(true)
+    expect(head.headers.get("Content-Length")).toBe(String(htmlBytes))
     expect(await head.text()).toBe("")
+  })
+
+  test("an SSR body of more than one chunk above the limit is cancelled upstream", async () => {
+    const state = freshState()
+    const chunks = ["a".repeat(2400), "b".repeat(2400), "c".repeat(2400)]
+    const app = bunPagesCreate({
+      clientRoot: clientRootCreate({}),
+      responseOptimize: { dynamicBufferMaxBytes: 64 },
+      ssrFetch: () => chunkedStreamCreate(chunks, state, htmlHeaders),
+    })
+    const head = await app.request("https://example.de/page", { method: "HEAD" })
+    expect(state.cancelled).toBe(true)
+    expect(state.closed).toBe(false)
+    expect(head.headers.get("Transfer-Encoding")).toBe("chunked")
+    expect(head.headers.get("Content-Length")).toBeNull()
   })
 
   test("a HEAD conditional match gets 304 without a length", async () => {
@@ -174,11 +210,12 @@ describe("HEAD over a real Bun.serve connection", () => {
     const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch })
     try {
       const base = `http://127.0.0.1:${server.port}`
-      const ssrGetBytes = (await (await fetch(`${base}/ssr`)).arrayBuffer()).byteLength
-      const ssrHead = await fetch(`${base}/ssr`, { method: "HEAD" })
+      const identity = { "Accept-Encoding": "identity" }
+      const ssrGetBytes = (await (await fetch(`${base}/ssr`, { headers: identity })).arrayBuffer()).byteLength
+      const ssrHead = await fetch(`${base}/ssr`, { method: "HEAD", headers: identity })
       expect(ssrHead.headers.get("content-length")).toBe(String(ssrGetBytes))
       expect((await ssrHead.arrayBuffer()).byteLength).toBe(0)
-      const staticHead = await fetch(`${base}/big`, { method: "HEAD" })
+      const staticHead = await fetch(`${base}/big`, { method: "HEAD", headers: identity })
       expect(staticHead.headers.get("content-length")).toBe(String(page.length))
     } finally {
       server.stop(true)
