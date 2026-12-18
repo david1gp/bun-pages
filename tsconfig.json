@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "esnext",
+    "target": "es2026",
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "allowImportingTsExtensions": false,
@@ -9,7 +9,7 @@
     //
     // dom
     //
-    "lib": ["esnext"],
+    "lib": ["es2026"],
     "types": ["bun"],
     //
     // performance
