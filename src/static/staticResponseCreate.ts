@@ -1,8 +1,8 @@
 import type { CleanUrlResult } from "./CleanUrlResult.js"
 import { cleanUrlRewrite } from "./cleanUrlRewrite.js"
+import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 import { staticFileHeadersCreate } from "./staticFileHeadersCreate.js"
 import { staticPathResolve } from "./staticPathResolve.js"
-import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 
 /**
  * Serves a static file for a GET/HEAD request pathname (clean URLs, 308 canonical redirects), or `null` on a miss.

@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { brotliDecompressSync, gunzipSync, gzipSync, zstdDecompressSync } from "node:zlib"
-import { bunPagesCreate } from "../bunPagesCreate.js"
 import type { BunPagesConfig } from "../BunPagesConfig.js"
+import { bunPagesCreate } from "../bunPagesCreate.js"
 
 function clientRootCreate(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "bun-pages-compress-"))

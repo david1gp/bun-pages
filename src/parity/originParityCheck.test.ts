@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { Server } from "bun"
 import { gzipSync } from "node:zlib"
+import type { Server } from "bun"
 import { originParityCheck } from "./originParityCheck.js"
 
 function serverStart(handler: (request: Request) => Response): Server<undefined> {

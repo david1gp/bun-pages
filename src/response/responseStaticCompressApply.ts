@@ -1,8 +1,8 @@
+import type { CompressedBytesLru } from "./CompressedBytesLru.js"
 import type { ResponseEncoding } from "./ResponseEncoding.js"
 import { responseEncodedCreate } from "./responseEncodedCreate.js"
 import type { StaticMarker } from "./StaticMarker.js"
 import { staticCompressedBytesCreate } from "./staticCompressedBytesCreate.js"
-import type { CompressedBytesLru } from "./CompressedBytesLru.js"
 
 /**
  * Serves a static file compressed from the LRU, keyed by `path + version + encoding`. A miss compresses the file once

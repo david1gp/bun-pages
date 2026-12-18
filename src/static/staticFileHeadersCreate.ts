@@ -1,9 +1,9 @@
 import type { BunFile } from "bun"
+import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 import { staticFileValidatorHeaders } from "./staticFileValidatorHeaders.js"
 import { staticFileVersion } from "./staticFileVersion.js"
 import { staticMarkerHeaderName } from "./staticMarkerHeaderName.js"
 import { staticMarkerRegister } from "./staticMarkerRegister.js"
-import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 
 /**
  * Headers of a file-backed response: content type, the file size as `Content-Length` (so a HEAD answer needs no read),

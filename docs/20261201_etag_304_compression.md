@@ -62,9 +62,9 @@ with before/after measurements.
 ## Tasks
 
 1. [x] Worktree setup + validators/304: worktree from `main`, `bun install`; static ETag/Last-Modified; middleware with
-   dynamic buffering ETag + 304 handling; config type + `responseOptimize: false`; unit tests.
+       dynamic buffering ETag + 304 handling; config type + `responseOptimize: false`; unit tests.
 2. [x] Compression in the same middleware (negotiation, static LRU cache, dynamic + streamed), unit tests incl. 304 +
-   compression interplay, HEAD, Range skip, existing tests green.
+       compression interplay, HEAD, Range skip, existing tests green.
 3. [x] Parity check ignore list, README/config docs, independent review of tasks 1–2, `bun run deploy` preflight.
 4. [x] Baseline measurement (in parallel with 1–3): coachingcompany preview before change.
 5. [x] Commit (conventional), merge to `main`, build `dist`, `bun run release`, cleanup worktree.

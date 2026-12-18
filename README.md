@@ -89,13 +89,13 @@ Every downstream handler sees the request rebuilt on its public `https://<Host>`
 
 Static serving is traversal-safe (percent-encoded `..` included) and answers `GET`/`HEAD` only. Clean URLs follow Cloudflare Pages for the files our builds emit:
 
-| request | result |
-|---|---|
-| `/a` | serves `a.html` (or `a/index.html`) |
-| `/a.html` | `308` to `/a` |
-| `/a/index.html` | `308` to `/a/` |
-| `/dir` (only `dir/index.html` exists) | `308` to `/dir/` |
-| `/dir/` | serves `dir/index.html` |
+| request                               | result                              |
+| ------------------------------------- | ----------------------------------- |
+| `/a`                                  | serves `a.html` (or `a/index.html`) |
+| `/a.html`                             | `308` to `/a`                       |
+| `/a/index.html`                       | `308` to `/a/`                      |
+| `/dir` (only `dir/index.html` exists) | `308` to `/dir/`                    |
+| `/dir/`                               | serves `dir/index.html`             |
 
 Query strings are preserved on `308` redirects.
 
@@ -115,14 +115,14 @@ bunPagesCreate({
 })
 ```
 
-| option | default | meaning |
-|---|---|---|
-| `responseOptimize` | enabled | `false` restores the exact previous behavior (no ETag, no 304, no compression, no `Vary`) |
-| `etag` | `"static"` | Three modes, see below. `true` is the same as `"static"` |
-| `compression` | `true` | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
-| `compression` | `true` | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
-| `compressionMinBytes` | `1024` | Bodies smaller than this are not compressed |
-| `dynamicBufferMaxBytes` | `2097152` | With `etag: "all"`: largest dynamic body buffered for its body-hash ETag. Also the buffer limit for compression when a body declares its length, and for a HEAD's `Content-Length`. A larger body is streamed through without an ETag |
+| option                  | default    | meaning                                                                                                                                                                                                                                                                                              |
+| ----------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `responseOptimize`      | enabled    | `false` restores the exact previous behavior (no ETag, no 304, no compression, no `Vary`)                                                                                                                                                                                                            |
+| `etag`                  | `"static"` | Three modes, see below. `true` is the same as `"static"`                                                                                                                                                                                                                                             |
+| `compression`           | `true`     | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
+| `compression`           | `true`     | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
+| `compressionMinBytes`   | `1024`     | Bodies smaller than this are not compressed                                                                                                                                                                                                                                                          |
+| `dynamicBufferMaxBytes` | `2097152`  | With `etag: "all"`: largest dynamic body buffered for its body-hash ETag. Also the buffer limit for compression when a body declares its length, and for a HEAD's `Content-Length`. A larger body is streamed through without an ETag                                                                |
 
 ### The three `etag` modes
 
@@ -165,37 +165,37 @@ To turn a part off, set it to `false`: `responseOptimize: { compression: false }
 
 ## API
 
-| export | description |
-|---|---|
-| `bunPagesCreate(config)` | Builds the Hono app for a `BunPagesConfig` |
-| `bunPagesStart(app)` | `Bun.serve` on `HOST`/`PORT`, logs the address, drains on SIGTERM, returns `Result<Server>` |
-| `BunPagesConfig` | `{ clientRoot, ssrFetch?, ssrEdgeCache?, preserveSsrNotFound?, responseOptimize?, buildSha?, canonicalHost?, hostRedirects?, redirectRules?, headerRules?, headerRulesApplyTo?, staticFirst?, routes?, spaFallback? }` |
-| `HttpRedirectRule` | `{ from, to, status?, host? }`; `from` exact or one splat (`/old/*`, `/*/`); `to` may contain `:splat`. Redirects allow absolute targets and preserve the query; status `200` serves a local static target in place. |
-| `HttpHeaderRule` | `{ path, headers }`; `path` exact or with `*` wildcards like Pages `_headers` |
-| `headersFileRender(rules)` | Renders rules to Pages `_headers` text (transition/rollback target) |
-| `redirectsFileRender(rules)` | Renders rules to Pages `_redirects` text (host restrictions are dropped) |
-| `headerRuleMatches(pattern, pathname)` | Pages-style `*` path matching |
-| `redirectRuleTargetResolve(rule, hostname, pathname)` | First-match redirect target with `:splat` substituted, or `null` |
-| `redirectRulesRegister(app, rules, clientRoot?)` | Registers ordered rules (first match wins); `clientRoot` enables static 200 rewrites |
-| `headerRulesMiddleware(rules)` | Applies all matching header rules to every response, later rules win |
-| `hostRedirectMiddleware(hostRedirects)` | `www` → apex 301 to `https://<to>` + path + query |
-| `noindexMiddleware(canonicalHost)` | `X-Robots-Tag: noindex` on non-canonical hosts, status/body/cookies kept |
-| `requestPublicCreate(request)` | Rebuilds the request on `https://<Host>` |
-| `cleanUrlRewrite(pathname, fileExists)` | Pure clean-URL mapping (`serve` / `redirect` / `none`) |
-| `CleanUrlResult` | Outcome of `cleanUrlRewrite` |
-| `staticPathResolve(clientRoot, subpath)` | Traversal-safe path resolution, `null` on escape |
-| `staticResponseCreate(clientRoot, pathname, search, method)` | Static file or `308` response, `null` on miss |
-| `staticFirstMatches(patterns, pathname)` | Whether a path is served before SSR |
-| `notFoundResponseCreate(clientRoot, spaFallback?)` | `404.html` → SPA fallback → plain-text 404 |
-| `responseHeadersApply(response, headers)` | Header-setting response clone preserving `set-cookie` |
-| `originBundleBuild({ entry, outFile, minify? })` | `Bun.build` origin bundle (`target: "bun"`), returns `Result<outFile>` |
-| `OriginBundleOptions` | Bundle input options |
-| `originParityCheck({ baseUrlA, baseUrlB, paths, sitemapUrl? })` | Diffs status, `Location`, cache/robots/content headers and non-HTML body sha256; ignores `etag`, `last-modified`, `content-encoding`, `content-length` and `vary`; returns `Result<diffs>` |
-| `OriginParityCheckOptions` | Parity input options |
-| `OriginParityDiff` | `{ path, field, a, b }` |
-| `originParityCheckCli(argv)` | CLI: `--a --b --paths-file [--sitemap]`; runnable via `bun` |
-| `healthRoutePath` | `/api/health`, used for deploy health checks (`Cache-Control: no-store`) |
-| `healthRouteRegister(app, buildSha)` | Adds the health route to an existing Hono app |
+| export                                                          | description                                                                                                                                                                                                            |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bunPagesCreate(config)`                                        | Builds the Hono app for a `BunPagesConfig`                                                                                                                                                                             |
+| `bunPagesStart(app)`                                            | `Bun.serve` on `HOST`/`PORT`, logs the address, drains on SIGTERM, returns `Result<Server>`                                                                                                                            |
+| `BunPagesConfig`                                                | `{ clientRoot, ssrFetch?, ssrEdgeCache?, preserveSsrNotFound?, responseOptimize?, buildSha?, canonicalHost?, hostRedirects?, redirectRules?, headerRules?, headerRulesApplyTo?, staticFirst?, routes?, spaFallback? }` |
+| `HttpRedirectRule`                                              | `{ from, to, status?, host? }`; `from` exact or one splat (`/old/*`, `/*/`); `to` may contain `:splat`. Redirects allow absolute targets and preserve the query; status `200` serves a local static target in place.   |
+| `HttpHeaderRule`                                                | `{ path, headers }`; `path` exact or with `*` wildcards like Pages `_headers`                                                                                                                                          |
+| `headersFileRender(rules)`                                      | Renders rules to Pages `_headers` text (transition/rollback target)                                                                                                                                                    |
+| `redirectsFileRender(rules)`                                    | Renders rules to Pages `_redirects` text (host restrictions are dropped)                                                                                                                                               |
+| `headerRuleMatches(pattern, pathname)`                          | Pages-style `*` path matching                                                                                                                                                                                          |
+| `redirectRuleTargetResolve(rule, hostname, pathname)`           | First-match redirect target with `:splat` substituted, or `null`                                                                                                                                                       |
+| `redirectRulesRegister(app, rules, clientRoot?)`                | Registers ordered rules (first match wins); `clientRoot` enables static 200 rewrites                                                                                                                                   |
+| `headerRulesMiddleware(rules)`                                  | Applies all matching header rules to every response, later rules win                                                                                                                                                   |
+| `hostRedirectMiddleware(hostRedirects)`                         | `www` → apex 301 to `https://<to>` + path + query                                                                                                                                                                      |
+| `noindexMiddleware(canonicalHost)`                              | `X-Robots-Tag: noindex` on non-canonical hosts, status/body/cookies kept                                                                                                                                               |
+| `requestPublicCreate(request)`                                  | Rebuilds the request on `https://<Host>`                                                                                                                                                                               |
+| `cleanUrlRewrite(pathname, fileExists)`                         | Pure clean-URL mapping (`serve` / `redirect` / `none`)                                                                                                                                                                 |
+| `CleanUrlResult`                                                | Outcome of `cleanUrlRewrite`                                                                                                                                                                                           |
+| `staticPathResolve(clientRoot, subpath)`                        | Traversal-safe path resolution, `null` on escape                                                                                                                                                                       |
+| `staticResponseCreate(clientRoot, pathname, search, method)`    | Static file or `308` response, `null` on miss                                                                                                                                                                          |
+| `staticFirstMatches(patterns, pathname)`                        | Whether a path is served before SSR                                                                                                                                                                                    |
+| `notFoundResponseCreate(clientRoot, spaFallback?)`              | `404.html` → SPA fallback → plain-text 404                                                                                                                                                                             |
+| `responseHeadersApply(response, headers)`                       | Header-setting response clone preserving `set-cookie`                                                                                                                                                                  |
+| `originBundleBuild({ entry, outFile, minify? })`                | `Bun.build` origin bundle (`target: "bun"`), returns `Result<outFile>`                                                                                                                                                 |
+| `OriginBundleOptions`                                           | Bundle input options                                                                                                                                                                                                   |
+| `originParityCheck({ baseUrlA, baseUrlB, paths, sitemapUrl? })` | Diffs status, `Location`, cache/robots/content headers and non-HTML body sha256; ignores `etag`, `last-modified`, `content-encoding`, `content-length` and `vary`; returns `Result<diffs>`                             |
+| `OriginParityCheckOptions`                                      | Parity input options                                                                                                                                                                                                   |
+| `OriginParityDiff`                                              | `{ path, field, a, b }`                                                                                                                                                                                                |
+| `originParityCheckCli(argv)`                                    | CLI: `--a --b --paths-file [--sitemap]`; runnable via `bun`                                                                                                                                                            |
+| `healthRoutePath`                                               | `/api/health`, used for deploy health checks (`Cache-Control: no-store`)                                                                                                                                               |
+| `healthRouteRegister(app, buildSha)`                            | Adds the health route to an existing Hono app                                                                                                                                                                          |
 
 ## Roadmap
 

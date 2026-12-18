@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { brotliDecompressSync } from "node:zlib"
-import { bunPagesCreate } from "../bunPagesCreate.js"
 import type { BunPagesConfig } from "../BunPagesConfig.js"
+import { bunPagesCreate } from "../bunPagesCreate.js"
 
 function clientRootCreate(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "bun-pages-head-as-get-"))
@@ -124,7 +124,7 @@ describe("HEAD answers the GET headers without a body, for every kind of respons
 
   test("an event stream HEAD is cancelled, not read to its end", async () => {
     let cancelled = false
-    let closed = false
+    const closed = false
     const app = bunPagesCreate({
       clientRoot: clientRootCreate({}),
       ssrFetch: () =>

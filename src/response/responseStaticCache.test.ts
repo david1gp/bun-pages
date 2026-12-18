@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import { Hono } from "hono"
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { staticResponseCreate } from "../static/staticResponseCreate.js"
+import { Hono } from "hono"
 import { staticMarkerPending } from "../static/staticMarkerPending.js"
+import { staticResponseCreate } from "../static/staticResponseCreate.js"
 import { CompressedBytesLru } from "./CompressedBytesLru.js"
 import { responseOptimizeMiddleware } from "./responseOptimizeMiddleware.js"
 

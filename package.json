@@ -14,8 +14,8 @@
     "update:commit": "bun update && git add package.json && bun run typecheck && git commit -m \"chore(deps): update dependencies\" && git push",
     "clean": "rm -rf ./dist",
     "reset": "rm -rf ./node_modules",
-    "format": "biome format --write src package.json tsconfig.json tsconfig.lib.json biome.json",
-    "format:check": "biome format src package.json tsconfig.json tsconfig.lib.json biome.json"
+    "format": "biome format --write .",
+    "format:check": "biome format ."
   },
   "dependencies": {
     "hono": "^4.13.19"
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@adaptive-ds/result": "^0.6.0",
-    "@biomejs/biome": "^2.6.4",
+    "@biomejs/biome": "^2.6.11",
     "@types/bun": "^1.3.13",
     "typescript": "^7.1.2",
     "valibot": "^1.2.0"

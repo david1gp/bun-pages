@@ -46,9 +46,7 @@ async function originParityPathsGet(options: OriginParityCheckOptions): Promise<
     try {
       const url = new URL(loc)
       paths.push(`${url.pathname}${url.search}`)
-    } catch {
-      continue
-    }
+    } catch {}
   }
   return [...new Set(paths)]
 }

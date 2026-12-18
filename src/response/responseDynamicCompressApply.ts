@@ -1,8 +1,8 @@
 import { bodyCompress } from "./bodyCompress.js"
 import { bodyReadUpTo } from "./bodyReadUpTo.js"
 import { bodyStreamCompress } from "./bodyStreamCompress.js"
-import { responseEncodedCreate } from "./responseEncodedCreate.js"
 import type { ResponseEncoding } from "./ResponseEncoding.js"
+import { responseEncodedCreate } from "./responseEncodedCreate.js"
 
 /**
  * Compresses a dynamic body. A body the ETag step already buffered is read within `maxBufferBytes` and compressed in one
