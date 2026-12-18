@@ -1,8 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "target": "ES2026",
-    "lib": ["ES2026"],
+    "target": "ESNext",
+    "lib": ["ESNext"],
     "rootDir": "./src",
     "outDir": "./dist",
     "noEmit": false,
