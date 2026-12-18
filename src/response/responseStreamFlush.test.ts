@@ -5,8 +5,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Readable, type Transform } from "node:stream"
 import { brotliDecompressSync, createBrotliDecompress, createGunzip, createZstdDecompress, gunzipSync } from "node:zlib"
-import { bunPagesCreate } from "../bunPagesCreate.js"
 import type { BunPagesConfig } from "../BunPagesConfig.js"
+import { bunPagesCreate } from "../bunPagesCreate.js"
 
 const encoder = new TextEncoder()
 const head = `<!doctype html><html><body>${"<p>shell shell shell shell shell</p>".repeat(100)}`

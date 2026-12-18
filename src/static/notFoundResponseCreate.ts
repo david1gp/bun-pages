@@ -1,6 +1,6 @@
+import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 import { staticFileHeadersCreate } from "./staticFileHeadersCreate.js"
 import { staticPathResolve } from "./staticPathResolve.js"
-import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 
 /**
  * Final fallback: `404.html` with status 404, else the SPA shell with 200, else a plain-text 404.

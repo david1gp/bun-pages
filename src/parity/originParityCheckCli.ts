@@ -12,7 +12,7 @@ async function originParityCheckCliRun(argv: readonly string[]): Promise<number>
     const key = argv[i]
     const value = argv[i + 1]
     if (key === undefined || !key.startsWith("--") || value === undefined || value.startsWith("--")) {
-      console.error(`usage: originParityCheckCli --a <url> --b <url> --paths-file <file> [--sitemap <url>]`)
+      console.error("usage: originParityCheckCli --a <url> --b <url> --paths-file <file> [--sitemap <url>]")
       return 2
     }
     args.set(key, value)
@@ -22,7 +22,7 @@ async function originParityCheckCliRun(argv: readonly string[]): Promise<number>
   const baseUrlB = args.get("--b")
   const pathsFile = args.get("--paths-file")
   if (baseUrlA === undefined || baseUrlB === undefined || pathsFile === undefined) {
-    console.error(`usage: originParityCheckCli --a <url> --b <url> --paths-file <file> [--sitemap <url>]`)
+    console.error("usage: originParityCheckCli --a <url> --b <url> --paths-file <file> [--sitemap <url>]")
     return 2
   }
   let pathsText: string

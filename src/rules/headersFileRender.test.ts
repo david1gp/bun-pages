@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { headersFileRender } from "./headersFileRender.js"
 import type { HttpHeaderRule } from "./HttpHeaderRule.js"
+import { headersFileRender } from "./headersFileRender.js"
 
 // Snapshot of /projects/eventoren/public/_headers (2026-11-18): the first TS
 // conversion must render byte-identical output, proving no behavior change.
