@@ -3,7 +3,8 @@
   "version": "0.7.0",
   "scripts": {
     "dev": "bun test --watch",
-    "build": "rm -rf ./dist && bun tsc -p ./tsconfig.lib.json",
+    "build": "rm -rf ./dist && bun tsc -p ./tsconfig.lib.json && bun run pack:publish",
+    "pack:publish": "bun run ops/packPublish.ts",
     "test": "bun test",
     "test:w": "bun test --watch",
     "typecheck": "bun tsc -p ./tsconfig.json",

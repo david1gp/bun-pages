@@ -96,3 +96,6 @@ AGENTS.md
 # images
 /public-images
 /public-image-versions
+
+# Published install directory for file: consumers (bun run pack:publish)
+/.pack/
