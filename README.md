@@ -156,7 +156,7 @@ How it behaves:
 Skipped (no ETag, no 304 and no compression, unless noted):
 
 - methods other than `GET` and `HEAD` (a HEAD is answered from its GET copy, so it follows the GET rules)
-- `Range` requests skip body-hash ETags and compression, but existing validators are evaluated for 304 first and `Vary` is still added to compressible responses
+- `Range` requests skip body-hash ETags and compression, but existing validators are evaluated for 304 first and `Vary` is still added to compressible responses. If-Range needs a strong validator, so with the default weak ETags only date-based If-Range resumes a partial download.
 - responses that already have `Content-Encoding`
 - `Cache-Control: no-store` on dynamic responses (no body-hash ETag, no 304 unless the app set an ETag). A static file keeps its file validators, but gets no 304 when a header rule makes it `no-store`
 - dynamic responses other than 200 (no body-hash ETag, no 304); static `404.html` keeps its file ETag, and 200 and 404 bodies are compressed
@@ -218,7 +218,8 @@ To turn a part off, set it to `false`: `responseOptimize: { compression: false }
 bun install
 bun run dev       # tests in watch mode
 bun run test      # bun test
-bun run build     # emit dist/ with type declarations
+bun run typecheck # bun check (type-check only)
+bun run build     # tsc emits dist/ with type declarations
 bun run format    # biome
 bun run deploy    # local preflight: format check, typecheck, test, build
 bun run release   # changelog via git-cliff, version bump, tag, GitHub release → npm publish via CI

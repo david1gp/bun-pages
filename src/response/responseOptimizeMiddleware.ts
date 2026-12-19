@@ -25,8 +25,9 @@ const defaultStaticCacheMaxBytes = 64 * 1024 * 1024
  * HEAD is answered from its GET copy, see `bunPagesCreate`). Order: strip the internal static marker, add
  * `Vary: Accept-Encoding` to compressible responses (even when not compressed, and even for Range requests), add a weak
  * body-hash ETag to buffered dynamic 200 bodies (only in `etag: "all"` mode; static files already carry theirs), answer
- * matching conditional requests with `304 Not Modified` (any response that has an ETag, or a Last-Modified date for
- * `If-Modified-Since`), then compress (after the 304 step, so a 304 is never compressed). A dynamic body is buffered only
+ * matching conditional requests, including Range requests, with `304 Not Modified` (any response that has an ETag, or a
+ * Last-Modified date for `If-Modified-Since`), then compress (after the 304 step, so a 304 is never compressed). Range
+ * requests skip body-hash ETags and compression. A dynamic body is buffered only
  * by the body-hash step, so in the default `"static"` mode an SSR body without an app ETag is streamed and compressed as
  * it arrives. `cache` holds compressed static bodies; each app gets its own by default.
  */
@@ -48,22 +49,11 @@ export function responseOptimizeMiddleware(
     const request = c.req.raw
     const compressible = compressionEnabled && responseCompressEligible(c.res)
     if (compressible) contextResponseReplace(c, responseVaryAcceptEncodingAdd(c.res))
-    if (!requestOptimizeEligible(request)) {
-      // Range still evaluates existing validators first, but skips buffering and compression.
-      if (
-        request.method === "GET" &&
-        request.headers.has("range") &&
-        etagMode !== "off" &&
-        responseOptimizeEligible(c.res)
-      ) {
-        const response = await responseConditionalApply(request, c.res)
-        if (response !== c.res) contextResponseReplace(c, response)
-      }
-      return
-    }
+    if (!requestOptimizeEligible(request)) return
+    const ranged = request.headers.has("range")
     let response = c.res
     let bodyBuffered = false
-    if (etagMode === "all" && responseOptimizeEligible(response) && !response.headers.has("etag")) {
+    if (!ranged && etagMode === "all" && responseOptimizeEligible(response) && !response.headers.has("etag")) {
       response = await responseDynamicEtagApply(response, context.dynamicBufferMaxBytes)
       // The ETag step adds an ETag only when it buffered the whole body; an overflow streams through without one.
       bodyBuffered = response.headers.has("etag")
@@ -71,7 +61,8 @@ export function responseOptimizeMiddleware(
     if (etagMode !== "off" && responseOptimizeEligible(response)) {
       response = await responseConditionalApply(request, response)
     }
-    if (compressible) response = await responseEncodingApply(request, response, marker, context, bodyBuffered)
+    if (compressible && !ranged)
+      response = await responseEncodingApply(request, response, marker, context, bodyBuffered)
     if (response !== c.res) contextResponseReplace(c, response)
   }
 }

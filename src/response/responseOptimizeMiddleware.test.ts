@@ -59,23 +59,39 @@ describe("static validators", () => {
     const clientRoot = clientRootCreate({ "/about.html": "about this page" })
     utimesSync(join(clientRoot, "about.html"), new Date("2020-01-01T00:00:00Z"), new Date("2020-01-01T00:00:00Z"))
     const app = bunPagesCreate({ clientRoot, ssrFetch: noFallback })
-    const etag = (await app.request("/about")).headers.get("ETag") ?? ""
-    const range = { Range: "bytes=0-3" }
-    expect((await app.request("/about", { headers: { ...range, "If-None-Match": etag } })).status).toBe(304)
-    expect(
-      (await app.request("/about", { headers: { ...range, "If-Modified-Since": "Fri, 01 Jan 2021 00:00:00 GMT" } }))
-        .status,
-    ).toBe(304)
-    const plain = await app.request("/about", { headers: range })
-    const unmatched = await app.request("/about", { headers: { ...range, "If-None-Match": '"different"' } })
-    const ifRange = await app.request("/about", { headers: { ...range, "If-Range": '"different"' } })
-    const plainBody = await plain.text()
-    expect(unmatched.status).toBe(plain.status)
-    expect(unmatched.headers.get("Content-Range")).toBe(plain.headers.get("Content-Range"))
-    expect(await unmatched.text()).toBe(plainBody)
-    expect(ifRange.status).toBe(plain.status)
-    expect(ifRange.headers.get("Content-Range")).toBe(plain.headers.get("Content-Range"))
-    expect(await ifRange.text()).toBe(plainBody)
+    const server = Bun.serve({ port: 0, fetch: app.fetch })
+    try {
+      const url = `http://127.0.0.1:${server.port}/about`
+      const full = await fetch(url)
+      const etag = full.headers.get("ETag") ?? ""
+      const modified = full.headers.get("Last-Modified") ?? ""
+      expect(etag).toMatch(/^W\//)
+      expect(modified).toBe("Wed, 01 Jan 2020 00:00:00 GMT")
+      expect(await full.text()).toBe("about this page")
+      const range = { Range: "bytes=0-3" }
+      for (const headers of [range, { ...range, "If-None-Match": '"different"' }, { ...range, "If-Range": modified }]) {
+        const partial = await fetch(url, { headers })
+        expect(partial.status).toBe(206)
+        expect(partial.headers.get("Content-Range")).toBe("bytes 0-3/15")
+        expect(await partial.text()).toBe("abou")
+      }
+      const weakIfRange = await fetch(url, { headers: { ...range, "If-Range": etag } })
+      expect(weakIfRange.status).toBe(200)
+      expect(await weakIfRange.text()).toBe("about this page")
+      const notModified = await fetch(url, { headers: { ...range, "If-None-Match": etag } })
+      expect(notModified.status).toBe(304)
+      expect(notModified.headers.get("Content-Range")).toBeNull()
+      expect(notModified.headers.get("Content-Length")).toBeNull()
+      expect(await notModified.text()).toBe("")
+      const head = await fetch(url, { method: "HEAD", headers: { ...range, "If-None-Match": etag } })
+      expect(head.status).toBe(304)
+      expect(await head.text()).toBe("")
+      expect(
+        (await fetch(url, { headers: { ...range, "If-Modified-Since": "Fri, 01 Jan 2021 00:00:00 GMT" } })).status,
+      ).toBe(304)
+    } finally {
+      await server.stop(true)
+    }
   })
 
   test("the spa fallback and 404.html get validators and 304", async () => {
