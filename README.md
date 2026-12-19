@@ -29,6 +29,8 @@ The worker wrappers themselves are tiny, usually around `server.fetch(request, {
 
 ## Install
 
+Requirements: Bun >= 1.5.0.
+
 ```bash
 bun add @adaptive-ds/bun-pages @adaptive-ds/result valibot
 ```
