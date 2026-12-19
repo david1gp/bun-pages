@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test"
 import { compressionLevelOf } from "./compressionLevelOf.js"
 
 describe("compressionLevelOf", () => {
-  test("dynamic levels are brotli 4, zstd 3, gzip 6", () => {
-    expect(compressionLevelOf("br", "dynamic")).toBe(4)
+  test("dynamic levels are brotli 5, zstd 3, gzip 6", () => {
+    expect(compressionLevelOf("br", "dynamic")).toBe(5)
     expect(compressionLevelOf("zstd", "dynamic")).toBe(3)
     expect(compressionLevelOf("gzip", "dynamic")).toBe(6)
   })
