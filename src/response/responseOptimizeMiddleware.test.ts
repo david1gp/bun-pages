@@ -55,6 +55,29 @@ describe("static validators", () => {
     expect(older.status).toBe(200)
   })
 
+  test("Range evaluates conditional validators before serving the file", async () => {
+    const clientRoot = clientRootCreate({ "/about.html": "about this page" })
+    utimesSync(join(clientRoot, "about.html"), new Date("2020-01-01T00:00:00Z"), new Date("2020-01-01T00:00:00Z"))
+    const app = bunPagesCreate({ clientRoot, ssrFetch: noFallback })
+    const etag = (await app.request("/about")).headers.get("ETag") ?? ""
+    const range = { Range: "bytes=0-3" }
+    expect((await app.request("/about", { headers: { ...range, "If-None-Match": etag } })).status).toBe(304)
+    expect(
+      (await app.request("/about", { headers: { ...range, "If-Modified-Since": "Fri, 01 Jan 2021 00:00:00 GMT" } }))
+        .status,
+    ).toBe(304)
+    const plain = await app.request("/about", { headers: range })
+    const unmatched = await app.request("/about", { headers: { ...range, "If-None-Match": '"different"' } })
+    const ifRange = await app.request("/about", { headers: { ...range, "If-Range": '"different"' } })
+    const plainBody = await plain.text()
+    expect(unmatched.status).toBe(plain.status)
+    expect(unmatched.headers.get("Content-Range")).toBe(plain.headers.get("Content-Range"))
+    expect(await unmatched.text()).toBe(plainBody)
+    expect(ifRange.status).toBe(plain.status)
+    expect(ifRange.headers.get("Content-Range")).toBe(plain.headers.get("Content-Range"))
+    expect(await ifRange.text()).toBe(plainBody)
+  })
+
   test("the spa fallback and 404.html get validators and 304", async () => {
     const spa = bunPagesCreate({ clientRoot: clientRootCreate({ "/spa.html": "spa-shell" }), spaFallback: "/spa.html" })
     const deep = await spa.request("/app/deep")

@@ -48,7 +48,19 @@ export function responseOptimizeMiddleware(
     const request = c.req.raw
     const compressible = compressionEnabled && responseCompressEligible(c.res)
     if (compressible) contextResponseReplace(c, responseVaryAcceptEncodingAdd(c.res))
-    if (!requestOptimizeEligible(request)) return
+    if (!requestOptimizeEligible(request)) {
+      // Range still evaluates existing validators first, but skips buffering and compression.
+      if (
+        request.method === "GET" &&
+        request.headers.has("range") &&
+        etagMode !== "off" &&
+        responseOptimizeEligible(c.res)
+      ) {
+        const response = await responseConditionalApply(request, c.res)
+        if (response !== c.res) contextResponseReplace(c, response)
+      }
+      return
+    }
     let response = c.res
     let bodyBuffered = false
     if (etagMode === "all" && responseOptimizeEligible(response) && !response.headers.has("etag")) {

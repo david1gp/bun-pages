@@ -155,7 +155,8 @@ How it behaves:
 
 Skipped (no ETag, no 304 and no compression, unless noted):
 
-- methods other than `GET` and `HEAD` (a HEAD is answered from its GET copy, so it follows the GET rules), and `Range` requests (`Vary` is still added to compressible responses)
+- methods other than `GET` and `HEAD` (a HEAD is answered from its GET copy, so it follows the GET rules)
+- `Range` requests skip body-hash ETags and compression, but existing validators are evaluated for 304 first and `Vary` is still added to compressible responses
 - responses that already have `Content-Encoding`
 - `Cache-Control: no-store` on dynamic responses (no body-hash ETag, no 304 unless the app set an ETag). A static file keeps its file validators, but gets no 304 when a header rule makes it `no-store`
 - dynamic responses other than 200 (no body-hash ETag, no 304); static `404.html` keeps its file ETag, and 200 and 404 bodies are compressed
