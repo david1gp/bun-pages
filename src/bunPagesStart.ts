@@ -1,6 +1,7 @@
 import type { Server } from "bun"
 import type { Hono } from "hono"
 import { createResult, createResultError, type Result } from "#result"
+import { serverShutdown } from "./serverShutdown.js"
 
 /** Serves the app with `Bun.serve` on `HOST`/`PORT` (default 127.0.0.1:3000) and drains on SIGTERM. */
 export function bunPagesStart(app: Hono): Result<Server<undefined>> {
@@ -22,7 +23,13 @@ export function bunPagesStart(app: Hono): Result<Server<undefined>> {
 
   console.log(`[bun-pages] listening on http://${hostname}:${server.port}`)
   process.once("SIGTERM", () => {
-    void server.stop().then(() => process.exit(0))
+    void serverShutdown(server).then(
+      () => process.exit(0),
+      (error: unknown) => {
+        console.error("[bun-pages] shutdown failed", error)
+        process.exit(1)
+      },
+    )
   })
   return createResult(server)
 }
