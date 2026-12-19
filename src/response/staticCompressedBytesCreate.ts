@@ -6,7 +6,7 @@ import type { ResponseEncoding } from "./ResponseEncoding.js"
 /** Static files above this size are never compressed: reading them whole would spike memory on a request. */
 const staticCompressMaxBytes = 32 * 1024 * 1024
 /** Static files above this size use the cheaper `static-large` brotli level. */
-const staticLargeBytes = 1024 * 1024
+const staticLargeBytes = 4 * 1024 * 1024
 
 /**
  * Reads a static file and compresses it at the static level. Resolves `null` (identity) when the file is below

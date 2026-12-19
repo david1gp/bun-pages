@@ -10,7 +10,7 @@ with before/after measurements.
 
 ## Context
 
-- Repo: `/adaptive/bun-pages` (branch `main`, remote `origin` = github `david1gp/bun-pages`). Bun 1.4.5, Hono.
+- Repo: `/adaptive/bun-pages` (branch `main`, remote `origin` = github `david1gp/bun-pages`). Bun 1.4.5, Hono. Measurements here were made on Bun 1.4.5; Bun 1.5 replaced its compression encoders.
 - Pipeline in `src/bunPagesCreate.ts`: noindex middleware (outer) → health → header rules → host redirects → redirect
   rules → project routes → staticFirst → ssrFetch → static fallback → `notFoundResponseCreate`.
 - Static files: `src/static/staticResponseCreate.ts` uses `Bun.file` (cheap `size` / `lastModified`).

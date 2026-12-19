@@ -29,6 +29,8 @@ The worker wrappers themselves are tiny, usually around `server.fetch(request, {
 
 ## Install
 
+Requirements: Bun >= 1.5.0.
+
 ```bash
 bun add @adaptive-ds/bun-pages @adaptive-ds/result valibot
 ```
@@ -145,7 +147,7 @@ The origin then returns `304` with an empty body when the client sends the match
 
 How it behaves:
 
-- **Compression levels:** static files use brotli 11 (9 above 1 MiB), zstd 10, gzip 9. Dynamic responses use brotli 4, zstd 3, gzip 6 (zstd is preferred for dynamic bodies because it is the fastest to compress: on a 159 KB HTML page, zstd 3 took 0.6 ms for 27.3 KB, brotli 5 took 3.2 ms for 24.5 KB, gzip 6 took 1.6 ms for 29.4 KB). Clients without zstd, such as Safari, still get `br`. Static files above 32 MiB are not compressed.
+- **Compression levels:** static files use brotli 11 (9 above 4 MiB), zstd 10, gzip 9. Dynamic responses use brotli 5, zstd 3, gzip 6, preferring zstd for speed. Clients without zstd, such as Safari, still get `br`. Static files above 32 MiB are not compressed.
 - **Vary:** compressible responses (`text/*`, JSON, XML, JavaScript, SVG, wasm, `*+json`, `*+xml`) get `Vary: Accept-Encoding`, even when they are sent uncompressed, so caches never mix encodings. The ETag is the same weak validator for every encoding.
 - **304:** keeps `ETag`, `Last-Modified`, `Cache-Control`, `CDN-Cache-Control`, `Expires`, `Vary`, `Set-Cookie` and `X-Robots-Tag`, and drops `Content-Type`, `Content-Length` and `Content-Encoding`.
 - **Streaming:** in `"static"` mode a dynamic GET body is never buffered by the origin, so an SSR body without an app ETag (the default for TanStack and most frameworks) streams. The origin reads up to `compressionMinBytes` to decide, then compresses each chunk as it arrives, so the first bytes reach the client with the first chunk. A first chunk smaller than `compressionMinBytes` waits until the body reaches that size or ends. In `"all"` mode a body is buffered up to `dynamicBufferMaxBytes` to hash it. A HEAD reads a dynamic body to set `Content-Length` in either mode.
@@ -153,7 +155,8 @@ How it behaves:
 
 Skipped (no ETag, no 304 and no compression, unless noted):
 
-- methods other than `GET` and `HEAD` (a HEAD is answered from its GET copy, so it follows the GET rules), and `Range` requests (`Vary` is still added to compressible responses)
+- methods other than `GET` and `HEAD` (a HEAD is answered from its GET copy, so it follows the GET rules)
+- `Range` requests skip body-hash ETags and compression, but existing validators are evaluated for 304 first and `Vary` is still added to compressible responses. If-Range needs a strong validator, so with the default weak ETags only date-based If-Range resumes a partial download.
 - responses that already have `Content-Encoding`
 - `Cache-Control: no-store` on dynamic responses (no body-hash ETag, no 304 unless the app set an ETag). A static file keeps its file validators, but gets no 304 when a header rule makes it `no-store`
 - dynamic responses other than 200 (no body-hash ETag, no 304); static `404.html` keeps its file ETag, and 200 and 404 bodies are compressed
@@ -168,7 +171,7 @@ To turn a part off, set it to `false`: `responseOptimize: { compression: false }
 | export                                                          | description                                                                                                                                                                                                            |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bunPagesCreate(config)`                                        | Builds the Hono app for a `BunPagesConfig`                                                                                                                                                                             |
-| `bunPagesStart(app)`                                            | `Bun.serve` on `HOST`/`PORT`, logs the address, drains on SIGTERM, returns `Result<Server>`                                                                                                                            |
+| `bunPagesStart(app)`                                            | `Bun.serve` on `HOST`/`PORT`, logs the address, drains on SIGTERM for up to 10 seconds before forcing connections closed, returns `Result<Server>`                                                                     |
 | `BunPagesConfig`                                                | `{ clientRoot, ssrFetch?, ssrEdgeCache?, preserveSsrNotFound?, responseOptimize?, buildSha?, canonicalHost?, hostRedirects?, redirectRules?, headerRules?, headerRulesApplyTo?, staticFirst?, routes?, spaFallback? }` |
 | `HttpRedirectRule`                                              | `{ from, to, status?, host? }`; `from` exact or one splat (`/old/*`, `/*/`); `to` may contain `:splat`. Redirects allow absolute targets and preserve the query; status `200` serves a local static target in place.   |
 | `HttpHeaderRule`                                                | `{ path, headers }`; `path` exact or with `*` wildcards like Pages `_headers`                                                                                                                                          |
@@ -215,7 +218,8 @@ To turn a part off, set it to `false`: `responseOptimize: { compression: false }
 bun install
 bun run dev       # tests in watch mode
 bun run test      # bun test
-bun run build     # emit dist/ with type declarations
+bun run typecheck # bun check (type-check only)
+bun run build     # tsc emits dist/ with type declarations
 bun run format    # biome
 bun run deploy    # local preflight: format check, typecheck, test, build
 bun run release   # changelog via git-cliff, version bump, tag, GitHub release → npm publish via CI

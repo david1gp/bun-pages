@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { brotliDecompressSync } from "node:zlib"
 import { staticFileVersion } from "../static/staticFileVersion.js"
+import { bodyCompress } from "./bodyCompress.js"
 import { staticCompressedBytesCreate } from "./staticCompressedBytesCreate.js"
 
 function fileCreate(name: string, content: string): string {
@@ -28,11 +29,17 @@ describe("staticCompressedBytesCreate", () => {
     expect(brotliDecompressSync(bytes ?? new Uint8Array()).byteLength).toBe(5000)
   })
 
-  test("a file above 1 MiB is compressed with the large-file brotli level and round-trips", async () => {
-    const content = "b".repeat(1024 * 1024 + 4096)
-    const path = fileCreate("large.js", content)
-    const bytes = await staticCompressedBytesCreate(path, versionOf(path), "br", 1024)
-    expect(new TextDecoder().decode(brotliDecompressSync(bytes ?? new Uint8Array()))).toBe(content)
+  test("the brotli profile changes only above 4 MiB", async () => {
+    for (const [size, profile] of [
+      [4 * 1024 * 1024, "static"],
+      [4 * 1024 * 1024 + 1, "static-large"],
+    ] as const) {
+      const content = "const message = 'hello world';\n".repeat(Math.ceil(size / 31)).slice(0, size)
+      const path = fileCreate("large.js", content)
+      const bytes = await staticCompressedBytesCreate(path, versionOf(path), "br", 1024)
+      expect(bytes).toEqual(await bodyCompress(new TextEncoder().encode(content), "br", profile))
+      expect(new TextDecoder().decode(brotliDecompressSync(bytes ?? new Uint8Array()))).toBe(content)
+    }
   })
 
   test("a file replaced after its version was taken is never cached under the old version", async () => {
