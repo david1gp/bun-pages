@@ -17,15 +17,24 @@ describe("serverShutdown", () => {
 
   test("forces connections closed when the drain exceeds its deadline", async () => {
     const calls: (boolean | undefined)[] = []
+    let completed = false
     await serverShutdown(
       {
         stop: (force) => {
           calls.push(force)
-          return force ? Promise.resolve() : new Promise<void>(() => {})
+          return force
+            ? new Promise<void>((resolve) =>
+                setTimeout(() => {
+                  completed = true
+                  resolve()
+                }, 5),
+              )
+            : new Promise<void>(() => {})
         },
       },
       5,
     )
     expect(calls).toEqual([undefined, true])
+    expect(completed).toBe(true)
   })
 })

@@ -7,13 +7,19 @@ export async function serverShutdown(server: StoppableServer, timeoutMs = shutdo
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const drained = await Promise.race([
-      server.stop().then(() => true),
+      server.stop().then(
+        () => true,
+        (error: unknown) => {
+          console.error("[bun-pages] graceful shutdown failed", error)
+          return false
+        },
+      ),
       new Promise<false>((resolve) => {
         timer = setTimeout(() => resolve(false), timeoutMs)
       }),
     ])
     if (!drained)
-      void server.stop(true).catch((error: unknown) => console.error("[bun-pages] forced shutdown failed", error))
+      await server.stop(true).catch((error: unknown) => console.error("[bun-pages] forced shutdown failed", error))
   } finally {
     clearTimeout(timer)
   }
