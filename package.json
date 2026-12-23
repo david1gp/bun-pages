@@ -14,8 +14,9 @@
     "update:commit": "bun update && git add package.json && bun run typecheck && git commit -m \"chore(deps): update dependencies\" && git push",
     "clean": "rm -rf ./dist",
     "reset": "rm -rf ./node_modules",
-    "format": "biome format --write .",
-    "format:check": "biome format ."
+    "format": "bun fmt --no-script",
+    "format:check": "bun fmt --no-script --check",
+    "lint": "bun lint --no-script"
   },
   "dependencies": {
     "hono": "^4.13.19"
@@ -26,15 +27,9 @@
   },
   "devDependencies": {
     "@adaptive-ds/result": "^0.6.0",
-    "@biomejs/biome": "^2.6.11",
     "@types/bun": "^1.5.0",
     "typescript": "^7.1.2",
     "valibot": "^1.2.0"
-  },
-  "prettier": {
-    "semi": false,
-    "printWidth": 120,
-    "trailingComma": "all"
   },
   "type": "module",
   "main": "dist/index.js",

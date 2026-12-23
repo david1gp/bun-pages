@@ -220,7 +220,8 @@ bun run dev       # tests in watch mode
 bun run test      # bun test
 bun run typecheck # bun check (type-check only)
 bun run build     # tsc emits dist/ with type declarations
-bun run format    # biome
+bun run format    # bun fmt
+bun run lint      # bun lint
 bun run deploy    # local preflight: format check, typecheck, test, build
 bun run release   # changelog via git-cliff, version bump, tag, GitHub release → npm publish via CI
 ```
