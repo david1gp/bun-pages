@@ -101,6 +101,23 @@ Static serving is traversal-safe (percent-encoded `..` included) and answers `GE
 
 Query strings are preserved on `308` redirects.
 
+## Caching HTML
+
+`htmlCacheControl` sets the `Cache-Control` of static HTML 200 responses (any file served as `text/html`, clean URLs, static rewrites and the SPA fallback included). Without it a browser may reuse a page for a guessed time without asking.
+
+| `htmlCacheControl` | static HTML 200                                                    | static `404.html`                    |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------ |
+| omitted            | `public, max-age=0, must-revalidate`                               | `public, max-age=0, must-revalidate` |
+| a string           | that string, e.g. `public, max-age=60, stale-while-revalidate=600` | `public, max-age=0, must-revalidate` |
+| `false`            | nothing added                                                      | nothing added                        |
+
+It is only a fallback: a `Cache-Control` from a matching header rule wins, in both `headerRulesApplyTo` modes. SSR responses, project routes and other files are not touched. A 404 is never `immutable`: when header rules would make it so (e.g. a missing file under an `/assets/*` rule), it is sent with `public, max-age=0, must-revalidate` and without the rules' `CDN-Cache-Control` / `Cloudflare-CDN-Cache-Control`.
+
+- **Short caching is risky.** After a deploy, a still-cached page can request hashed assets that were removed. If you cache HTML at all, keep the previous deploy's assets available.
+- **SSR HTML.** Use `ssrEdgeCache.browserCacheControl` (see [Request pipeline](#request-pipeline)). `ssrEdgeCache` replaces the app's own cacheable `Cache-Control` on eligible responses. For `304`, set your own `ETag` or `Last-Modified` in `ssrFetch`. The version must change on every deploy and every content change, and a date must never move backwards (for example on a rollback), otherwise visitors keep old HTML.
+- **Cloudflare** may drop the `ETag` of HTML responses. `Last-Modified` survives, so static HTML still gets a `304` through `If-Modified-Since`.
+- **`no-transform` (opt-in).** Adding it to the `Cache-Control` kept the `ETag` in a test on a trycloudflare.com quick tunnel (not confirmed on a real zone). Cloudflare then stopped compressing, and the origin skips compression for `no-transform` too, so those responses travel uncompressed.
+
 ## Responses: validators, 304 and compression
 
 By default the origin adds compression and static-file validators to every response it serves, and answers `304 Not Modified` for any response that carries an ETag. Omitting `responseOptimize` enables this; no configuration is needed. Dynamic (SSR) bodies are streamed, not buffered.
@@ -121,7 +138,6 @@ bunPagesCreate({
 | ----------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `responseOptimize`      | enabled    | `false` restores the exact previous behavior (no ETag, no 304, no compression, no `Vary`)                                                                                                                                                                                                            |
 | `etag`                  | `"static"` | Three modes, see below. `true` is the same as `"static"`                                                                                                                                                                                                                                             |
-| `compression`           | `true`     | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
 | `compression`           | `true`     | Negotiated by `Accept-Encoding` (`q=0` refuses a coding; a higher q-value always wins). On equal q-values: static files prefer `br` > `zstd` > `gzip`, dynamic bodies prefer `zstd` > `br` > `gzip`. Static bodies are compressed once and cached in memory (64 MiB LRU); dynamic bodies per request |
 | `compressionMinBytes`   | `1024`     | Bodies smaller than this are not compressed                                                                                                                                                                                                                                                          |
 | `dynamicBufferMaxBytes` | `2097152`  | With `etag: "all"`: largest dynamic body buffered for its body-hash ETag. Also the buffer limit for compression when a body declares its length, and for a HEAD's `Content-Length`. A larger body is streamed through without an ETag                                                                |
@@ -172,7 +188,7 @@ To turn a part off, set it to `false`: `responseOptimize: { compression: false }
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bunPagesCreate(config)`                                        | Builds the Hono app for a `BunPagesConfig`                                                                                                                                                                             |
 | `bunPagesStart(app)`                                            | `Bun.serve` on `HOST`/`PORT`, logs the address, drains on SIGTERM for up to 10 seconds before forcing connections closed, returns `Result<Server>`                                                                     |
-| `BunPagesConfig`                                                | `{ clientRoot, ssrFetch?, ssrEdgeCache?, preserveSsrNotFound?, responseOptimize?, buildSha?, canonicalHost?, hostRedirects?, redirectRules?, headerRules?, headerRulesApplyTo?, staticFirst?, routes?, spaFallback? }` |
+| `BunPagesConfig`                                                | `{ clientRoot, htmlCacheControl?, ssrFetch?, ssrEdgeCache?, preserveSsrNotFound?, responseOptimize?, buildSha?, canonicalHost?, hostRedirects?, redirectRules?, headerRules?, headerRulesApplyTo?, staticFirst?, routes?, spaFallback? }` |
 | `HttpRedirectRule`                                              | `{ from, to, status?, host? }`; `from` exact or one splat (`/old/*`, `/*/`); `to` may contain `:splat`. Redirects allow absolute targets and preserve the query; status `200` serves a local static target in place.   |
 | `HttpHeaderRule`                                                | `{ path, headers }`; `path` exact or with `*` wildcards like Pages `_headers`                                                                                                                                          |
 | `headersFileRender(rules)`                                      | Renders rules to Pages `_headers` text (transition/rollback target)                                                                                                                                                    |
