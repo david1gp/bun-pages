@@ -6,6 +6,7 @@ import { hostRedirectMiddleware } from "./host/hostRedirectMiddleware.js"
 import { noindexMiddleware } from "./host/noindexMiddleware.js"
 import { requestHeadAsGetFetch } from "./request/requestHeadAsGetFetch.js"
 import { requestPublicCreate } from "./request/requestPublicCreate.js"
+import { cacheControlRevalidate } from "./response/cacheControlRevalidate.js"
 import { defaultDynamicBufferMaxBytes } from "./response/defaultDynamicBufferMaxBytes.js"
 import { etagModeOf } from "./response/etagModeOf.js"
 import { responseOptimizeMiddleware } from "./response/responseOptimizeMiddleware.js"
@@ -16,13 +17,15 @@ import { ssrEdgeCacheApply } from "./ssr/ssrEdgeCacheApply.js"
 import { notFoundResponseCreate } from "./static/notFoundResponseCreate.js"
 import type { StaticResponseOptions } from "./static/StaticResponseOptions.js"
 import { staticFirstMatches } from "./static/staticFirstMatches.js"
+import { staticResponseCacheControlApply } from "./static/staticResponseCacheControlApply.js"
 import { staticResponseCreate } from "./static/staticResponseCreate.js"
 
 /**
  * Builds the origin Hono app. Pipeline: health → host redirects → redirect rules
  * and static rewrites → project routes → `staticFirst` static → SSR → static
  * fallback on SSR 404 → `404.html`; header rules apply to static responses by
- * default and `X-Robots-Tag: noindex` wraps every response.
+ * default, static HTML without a rule `Cache-Control` gets `htmlCacheControl`,
+ * and `X-Robots-Tag: noindex` wraps every response.
  * Without `ssrFetch` the app runs in static-only mode with an optional SPA fallback.
  */
 export function bunPagesCreate(config: BunPagesConfig): Hono {
@@ -54,8 +57,13 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
   if (responseOptimize !== undefined) app.use(responseOptimizeMiddleware(responseOptimize))
   app.use(noindexMiddleware(config.canonicalHost))
   const headerRules = config.headerRules ?? []
+  const htmlCacheControl = config.htmlCacheControl ?? cacheControlRevalidate
+  // In "all" mode the header rules run later as middleware, so they still override the HTML fallback.
   const applyStaticHeaders = (response: Response, pathname: string): Response =>
-    config.headerRulesApplyTo === "all" ? response : headerRulesApply(headerRules, pathname, response)
+    staticResponseCacheControlApply(
+      config.headerRulesApplyTo === "all" ? response : headerRulesApply(headerRules, pathname, response),
+      htmlCacheControl,
+    )
   healthRouteRegister(app, config.buildSha ?? "unknown")
   if (config.headerRulesApplyTo === "all") app.use(headerRulesMiddleware(headerRules))
   if (config.hostRedirects !== undefined && Object.keys(config.hostRedirects).length > 0) {

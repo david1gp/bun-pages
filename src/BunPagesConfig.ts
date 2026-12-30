@@ -5,6 +5,12 @@ import type { HttpRedirectRule } from "./rules/HttpRedirectRule.js"
 export type BunPagesConfig = {
   /** Directory of the built client files, resolved against `process.cwd()` when relative. */
   readonly clientRoot: string
+  /**
+   * `Cache-Control` of static HTML 200 responses (files served from `clientRoot` as `text/html`, clean URLs included).
+   * Default `public, max-age=0, must-revalidate`; `false` adds nothing. A `Cache-Control` from a matching header rule
+   * wins. The static 404 page never gets a custom string, only the default. SSR and project routes are not touched.
+   */
+  readonly htmlCacheControl?: string | false
   /** Renders every request that no earlier pipeline step answered. Omit for static-only mode. */
   readonly ssrFetch?: (request: Request) => Response | Promise<Response>
   /** Opt in to edge caching for eligible public SSR HTML; configure all auth/session cookie names. */
