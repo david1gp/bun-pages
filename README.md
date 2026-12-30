@@ -89,7 +89,7 @@ Every downstream handler sees the request rebuilt on its public `https://<Host>`
 
 ## Static files and clean URLs
 
-Static serving is traversal-safe (percent-encoded `..` included) and answers `GET`/`HEAD` only. Clean URLs follow Cloudflare Pages for the files our builds emit:
+Static serving is traversal-safe (percent-encoded `..` included) and answers `GET`/`HEAD` only. Internal build files at the client root (`_worker.js`, `_headers`, `_redirects`, `_routes.json`, `.vite/`) are never served. Clean URLs follow Cloudflare Pages for the files our builds emit:
 
 | request                               | result                              |
 | ------------------------------------- | ----------------------------------- |

@@ -23,4 +23,27 @@ describe("staticPathResolve", () => {
     expect(staticPathResolve(root, "/%zz")).toBeNull()
     expect(staticPathResolve(root, "/a%2Fb")).toBe(`${root}/a/b`)
   })
+
+  test("never resolves internal build files at the client root, encoded or not", () => {
+    for (const path of [
+      "/_worker.js",
+      "/%5fworker.js",
+      "/_worker.js/index.js",
+      "/assets/../_worker.js",
+      "//_worker.js",
+      "/_headers",
+      "/_redirects",
+      "/_routes.json",
+      "/.vite/manifest.json",
+      "/%2evite%2Fmanifest.json",
+    ]) {
+      expect(staticPathResolve(root, path)).toBeNull()
+    }
+  })
+
+  test("still resolves similar public names", () => {
+    for (const path of ["/_worker.jsx", "/docs/_headers", "/.well-known/security.txt"]) {
+      expect(staticPathResolve(root, path)).toBe(`${root}${path}`)
+    }
+  })
 })

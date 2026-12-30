@@ -455,4 +455,14 @@ describe("bunPagesCreate", () => {
     expect(plainMissing.status).toBe(404)
     expect(plainMissing.headers.get("Content-Type")).toBe("text/plain")
   })
+
+  test("internal build files are a miss, static first or not", async () => {
+    const clientRoot = mkdtempSync(join(tmpdir(), "bun-pages-internal-"))
+    writeFileSync(join(clientRoot, "_worker.js"), "worker")
+    writeFileSync(join(clientRoot, "_headers"), "headers")
+    for (const staticFirst of [undefined, ["/*"]]) {
+      const app = bunPagesCreate({ clientRoot, staticFirst, ssrFetch: () => new Response("miss", { status: 404 }) })
+      for (const path of ["/_worker.js", "/_headers"]) expect((await app.request(path)).status).toBe(404)
+    }
+  })
 })
