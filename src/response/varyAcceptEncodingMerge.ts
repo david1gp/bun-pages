@@ -1,7 +1,3 @@
-/**
- * Merges `Accept-Encoding` into a `Vary` value without duplicating it and keeping the existing tokens in order
- * (`Cookie, Authorization` becomes `Cookie, Authorization, Accept-Encoding`). A `*` is kept as is.
- */
 export function varyAcceptEncodingMerge(existing: string | null): string {
   const tokens = (existing ?? "")
     .split(",")

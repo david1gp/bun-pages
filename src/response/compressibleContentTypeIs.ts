@@ -10,10 +10,6 @@ const compressibleApplicationTypes = new Set([
   "image/svg+xml",
 ])
 
-/**
- * Reports whether a `Content-Type` is worth compressing: `text/*` (except `text/event-stream`), the listed
- * application and svg types, and any `*+json` or `*+xml`.
- */
 export function compressibleContentTypeIs(contentType: string | null): boolean {
   if (contentType === null) return false
   const mime = (contentType.split(";")[0] ?? "").trim().toLowerCase()

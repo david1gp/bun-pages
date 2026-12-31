@@ -7,7 +7,6 @@ const levels: Record<CompressionProfile, Record<ResponseEncoding, number>> = {
   dynamic: { br: 5, zstd: 3, gzip: 6 },
 }
 
-/** Compression level per encoding and profile. zstd level 19 is too slow for static files, so static uses 10. */
 export function compressionLevelOf(encoding: ResponseEncoding, profile: CompressionProfile): number {
   return levels[profile][encoding]
 }

@@ -2,7 +2,6 @@ import { basename, dirname, resolve } from "node:path"
 import { createResult, createResultError, type Result } from "#result"
 import type { OriginBundleOptions } from "./OriginBundleOptions.js"
 
-/** Bundles the origin entry into one self-contained `server.js` (`target: "bun"`, no `node_modules` on prod). Resolves with the output file path. */
 export function originBundleBuild(options: OriginBundleOptions): Promise<Result<string>> {
   return originBundleBuildRun(options)
 }

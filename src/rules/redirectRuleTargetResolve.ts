@@ -1,6 +1,5 @@
 import type { HttpRedirectRule } from "./HttpRedirectRule.js"
 
-/** Resolves a redirect rule for a request host/pathname to its target (`:splat` substituted), or `null` on no match. Query strings are left to the caller. */
 export function redirectRuleTargetResolve(rule: HttpRedirectRule, hostname: string, pathname: string): string | null {
   if (rule.host !== undefined && rule.host.toLowerCase() !== hostname.toLowerCase()) return null
   if (rule.from.endsWith("/*")) {
@@ -17,7 +16,6 @@ export function redirectRuleTargetResolve(rule: HttpRedirectRule, hostname: stri
   const splat = pathname.slice(prefix.length, pathname.length - suffix.length)
   if (!splat) return null
   const target = rule.to.replaceAll(":splat", splat)
-  // A path-based catch-all must not turn a double slash into an external Location.
   if (rule.to.startsWith("/") && !rule.to.startsWith("//") && target.startsWith("//")) return null
   return target
 }

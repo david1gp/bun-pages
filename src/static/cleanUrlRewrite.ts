@@ -1,12 +1,5 @@
 import type { CleanUrlResult } from "./CleanUrlResult.js"
 
-/**
- * Maps a request pathname to a static file or a canonical redirect, Pages-style:
- * `/a` serves `a.html` (or `a/index.html`); `/a.html` 308s to `/a`;
- * `/a/index.html` 308s to `/a/`; `/a/` serves `a/index.html`;
- * `/dir` with only `dir/index.html` 308s to `/dir/`.
- * The caller appends the query string to redirect locations.
- */
 export function cleanUrlRewrite(
   pathname: string,
   fileExists: (subpath: string) => boolean | Promise<boolean>,

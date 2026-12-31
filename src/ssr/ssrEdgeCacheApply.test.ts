@@ -85,6 +85,6 @@ describe("SSR edge caching", () => {
     })
     expect((await app.request("/route")).headers.get("CDN-Cache-Control")).toBeNull()
     expect((await app.request("/api/health")).headers.get("CDN-Cache-Control")).toBeNull()
-    expect((await app.request("/missing.css")).headers.get("CDN-Cache-Control")).toBe(cdn) // SSR HTML, not a static response
+    expect((await app.request("/missing.css")).headers.get("CDN-Cache-Control")).toBe(cdn)
   })
 })

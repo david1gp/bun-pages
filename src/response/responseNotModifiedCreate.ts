@@ -1,9 +1,5 @@
 const droppedHeaders = new Set(["content-type", "content-length", "content-encoding"])
 
-/**
- * Builds a bodiless `304 Not Modified`. Validators, cache, cookie and robots headers are kept (every `set-cookie`
- * value too); representation headers are dropped.
- */
 export function responseNotModifiedCreate(response: Response): Response {
   const headers = new Headers()
   response.headers.forEach((value, name) => {

@@ -4,7 +4,6 @@ import { staticResponseCreate } from "../static/staticResponseCreate.js"
 import type { HttpRedirectRule } from "./HttpRedirectRule.js"
 import { redirectRuleTargetResolve } from "./redirectRuleTargetResolve.js"
 
-/** Registers ordered redirects and, when given a client root, internal static 200 rewrites. */
 export function redirectRulesRegister(
   app: Hono,
   rules: readonly HttpRedirectRule[],
@@ -24,7 +23,6 @@ export function redirectRulesRegister(
         if (!target.startsWith("/") || target.startsWith("//") || target.includes("?") || target.includes("#")) {
           return next()
         }
-        // A rewrite is a fallback for this URL; don't hide a real file or its canonical redirect.
         const existing = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method, staticOptions)
         if (existing !== null) return staticResponseTransform(existing, url.pathname)
         const rewritten = await staticResponseCreate(clientRoot, target, "", c.req.method, staticOptions)

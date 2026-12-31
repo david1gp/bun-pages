@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { originParityCheck } from "./originParityCheck.js"
 
-/** CLI for the parity check: `--a <url> --b <url> --paths-file <file> [--sitemap <url>]`. Exits 0 when clean, 1 on diffs or check errors, 2 on usage errors. */
 export function originParityCheckCli(argv: readonly string[]): Promise<number> {
   return originParityCheckCliRun(argv)
 }

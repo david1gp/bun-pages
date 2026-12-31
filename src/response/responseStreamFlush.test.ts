@@ -23,7 +23,6 @@ function appCreate(config: Partial<BunPagesConfig>, ssrFetch: BunPagesConfig["ss
   return bunPagesCreate({ clientRoot: clientRootCreate(), ssrFetch, ...config })
 }
 
-/** An SSR body: the shell at once, then the rest after `delayMs` (streamed rendering, as with a data-dependent page). */
 function ssrStreamResponse(headers: Record<string, string>, delayMs = slowDelayMs): Response {
   return new Response(
     new ReadableStream<Uint8Array>({
@@ -44,7 +43,6 @@ const decoderCreate: Record<string, () => Transform> = {
   gzip: () => createGunzip(),
 }
 
-/** Decodes a streamed body as it arrives and reports when the first decoded text is available. */
 function decodeStreamed(body: ReadableStream<Uint8Array>, encoding: string, startedAt: number) {
   return new Promise<{ firstDecodedMs: number; text: string }>((resolve, reject) => {
     const decoder = decoderCreate[encoding]?.()
@@ -220,7 +218,6 @@ describe("streamed dynamic bodies are compressed without waiting for the end", (
   })
 })
 
-/** GET over a real socket with node:http (no transparent decoding), decoding the body as it arrives. */
 function socketGetDecoded(port: number, encoding: string): Promise<{ firstDecodedMs: number; text: string }> {
   return new Promise((resolve, reject) => {
     const startedAt = performance.now()

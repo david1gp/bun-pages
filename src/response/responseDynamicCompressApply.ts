@@ -4,13 +4,6 @@ import { bodyStreamCompress } from "./bodyStreamCompress.js"
 import type { ResponseEncoding } from "./ResponseEncoding.js"
 import { responseEncodedCreate } from "./responseEncodedCreate.js"
 
-/**
- * Compresses a dynamic body. A body the ETag step already buffered is read within `maxBufferBytes` and compressed in one
- * piece (with a `Content-Length`). Any other body with an unknown length is only peeked up to `minBytes`: if it ends
- * there it is compressed whole (or stays identity below `minBytes`), otherwise it is stream-compressed from its first
- * chunk, so a streamed response (SSR) is never held back until the end. A body with a declared `Content-Length` keeps
- * the buffered path: compressed whole up to `maxBufferBytes`, streamed above it.
- */
 export async function responseDynamicCompressApply(
   response: Response,
   encoding: ResponseEncoding,

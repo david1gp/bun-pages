@@ -20,21 +20,11 @@ import { staticFirstMatches } from "./static/staticFirstMatches.js"
 import { staticResponseCacheControlApply } from "./static/staticResponseCacheControlApply.js"
 import { staticResponseCreate } from "./static/staticResponseCreate.js"
 
-/**
- * Builds the origin Hono app. Pipeline: health → host redirects → redirect rules
- * and static rewrites → project routes → `staticFirst` static → SSR → static
- * fallback on SSR 404 → `404.html`; header rules apply to static responses by
- * default, static HTML without a rule `Cache-Control` gets `htmlCacheControl`,
- * and `X-Robots-Tag: noindex` wraps every response.
- * Without `ssrFetch` the app runs in static-only mode with an optional SPA fallback.
- */
 export function bunPagesCreate(config: BunPagesConfig): Hono {
   const clientRoot = resolve(process.cwd(), config.clientRoot)
   const app = new Hono()
 
   const responseOptimize = config.responseOptimize === false ? undefined : (config.responseOptimize ?? {})
-  // A HEAD is answered from its GET copy, so every route, SSR and static response sees GET and the HEAD headers and
-  // length match GET (frameworks that strip HEAD bodies still render). `responseOptimize: false` keeps plain Hono HEAD.
   const dynamicBufferMaxBytes = responseOptimize?.dynamicBufferMaxBytes ?? defaultDynamicBufferMaxBytes
   const honoFetch = app.fetch.bind(app)
   app.fetch = ((request: Request, env?: unknown, executionCtx?: unknown) => {
@@ -46,19 +36,14 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
     return dispatch(publicRequest)
   }) as typeof app.fetch
 
-  // Static responses carry validators only when etag is on, and the internal marker only when compression is on.
-  // The marker is always stripped by the middleware, so it is never sent when the middleware is off.
   const staticOptions: StaticResponseOptions = {
     validators: responseOptimize !== undefined && etagModeOf(responseOptimize.etag) !== "off",
     marker: responseOptimize !== undefined && responseOptimize.compression !== false,
   }
-  // Outermost middleware post-processes last: ETag/304 must see every header, noindex must override header rules
-  // on non-canonical hosts.
   if (responseOptimize !== undefined) app.use(responseOptimizeMiddleware(responseOptimize))
   app.use(noindexMiddleware(config.canonicalHost))
   const headerRules = config.headerRules ?? []
   const htmlCacheControl = config.htmlCacheControl ?? cacheControlRevalidate
-  // In "all" mode the header rules run later as middleware, so they still override the HTML fallback.
   const applyStaticHeaders = (response: Response, pathname: string): Response =>
     staticResponseCacheControlApply(
       config.headerRulesApplyTo === "all" ? response : headerRulesApply(headerRules, pathname, response),
@@ -96,18 +81,14 @@ export function bunPagesCreate(config: BunPagesConfig): Hono {
         if (fallback !== null) {
           try {
             await ssrResponse.body?.cancel()
-          } catch {
-            // A discarded or locked stream must not prevent serving the fallback.
-          }
+          } catch {}
           return applyStaticHeaders(fallback, url.pathname)
         }
       }
       if (config.preserveSsrNotFound) return ssrResponse
       try {
         await ssrResponse.body?.cancel()
-      } catch {
-        // A discarded or locked stream must not prevent serving the fallback.
-      }
+      } catch {}
     } else if (isStaticMethod) {
       const staticOnly = await staticResponseCreate(clientRoot, url.pathname, url.search, c.req.method, staticOptions)
       if (staticOnly !== null) return applyStaticHeaders(staticOnly, url.pathname)

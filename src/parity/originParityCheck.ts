@@ -2,11 +2,6 @@ import { createResult, createResultError, type Result } from "#result"
 import type { OriginParityCheckOptions } from "./OriginParityCheckOptions.js"
 import type { OriginParityDiff } from "./OriginParityDiff.js"
 
-/**
- * Compared headers are an allowlist, so validator and encoding headers are never compared: `etag`, `last-modified`,
- * `content-encoding`, `content-length` and `vary` differ legitimately between origin (compressed, validated) and Pages.
- * Bodies are compared after fetch decodes them, so the sha256 is the same for any negotiated coding.
- */
 const comparedHeaders = [
   "cache-control",
   "cdn-cache-control",
@@ -15,7 +10,6 @@ const comparedHeaders = [
   "referrer-policy",
 ] as const
 
-/** Compares two hosts path by path (`redirect: "manual"`): status, same-host-normalized `Location`, cache/robots/content headers and sha256 of non-HTML bodies. Sitemap `<loc>` entries extend `paths`. */
 export function originParityCheck(options: OriginParityCheckOptions): Promise<Result<readonly OriginParityDiff[]>> {
   return originParityCheckRun(options)
 }

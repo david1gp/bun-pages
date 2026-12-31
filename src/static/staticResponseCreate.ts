@@ -4,11 +4,6 @@ import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 import { staticFileHeadersCreate } from "./staticFileHeadersCreate.js"
 import { staticPathResolve } from "./staticPathResolve.js"
 
-/**
- * Serves a static file for a GET/HEAD request pathname (clean URLs, 308 canonical redirects), or `null` on a miss.
- * The response declares the file size; a HEAD request gets it without a body. `options` adds the weak ETag and
- * `Last-Modified` headers and the internal compression marker; the default adds neither.
- */
 export function staticResponseCreate(
   clientRoot: string,
   pathname: string,

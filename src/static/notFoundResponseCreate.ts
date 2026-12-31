@@ -2,10 +2,6 @@ import type { StaticResponseOptions } from "./StaticResponseOptions.js"
 import { staticFileHeadersCreate } from "./staticFileHeadersCreate.js"
 import { staticPathResolve } from "./staticPathResolve.js"
 
-/**
- * Final fallback: `404.html` with status 404, else the SPA shell with 200, else a plain-text 404.
- * `options` adds validators and the compression marker to the file-based responses (default: neither).
- */
 export function notFoundResponseCreate(
   clientRoot: string,
   spaFallback?: string,

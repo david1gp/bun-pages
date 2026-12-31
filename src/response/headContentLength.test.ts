@@ -18,7 +18,6 @@ const html = "<!doctype html><p>" + "lorem ipsum ".repeat(400) + "</p>"
 const htmlBytes = new TextEncoder().encode(html).byteLength
 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8" }
 
-/** A render stream that records whether it was read to the end or cancelled by the origin. */
 function renderStreamCreate(text: string, headers: Record<string, string>, state: RenderState): Response {
   const bytes = new TextEncoder().encode(text)
   const half = Math.floor(bytes.byteLength / 2)
@@ -45,7 +44,6 @@ function renderStreamCreate(text: string, headers: Record<string, string>, state
 type RenderState = { cancelled: boolean; closed: boolean }
 const freshState = (): RenderState => ({ cancelled: false, closed: false })
 
-/** A stream of several chunks that records whether the origin read it to its end or cancelled it. */
 function chunkedStreamCreate(chunks: string[], state: RenderState, headers: Record<string, string>): Response {
   const encoder = new TextEncoder()
   let index = 0

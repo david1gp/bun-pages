@@ -1,11 +1,6 @@
 import { bodyEtagWeakCreate } from "./bodyEtagWeakCreate.js"
 import { bodyReadUpTo } from "./bodyReadUpTo.js"
 
-/**
- * Adds a weak ETag to a GET response by buffering its body up to `maxBytes`. A declared `Content-Length` above the
- * limit skips buffering. A body that exceeds the limit while reading is streamed through untouched, without an ETag.
- * A HEAD never reaches this step: its GET copy does, and `responseHeadApply` answers the HEAD.
- */
 export async function responseDynamicEtagApply(response: Response, maxBytes: number): Promise<Response> {
   const declared = response.headers.get("content-length")
   if (declared !== null && Number(declared) > maxBytes) return response

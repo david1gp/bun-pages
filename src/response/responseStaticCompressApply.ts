@@ -4,11 +4,6 @@ import { responseEncodedCreate } from "./responseEncodedCreate.js"
 import type { StaticMarker } from "./StaticMarker.js"
 import { staticCompressedBytesCreate } from "./staticCompressedBytesCreate.js"
 
-/**
- * Serves a static file compressed from the LRU, keyed by `path + version + encoding`. A miss compresses the file once
- * (concurrent misses share the load). Below the minimum size, or when the file cannot be read, the identity response
- * is returned unchanged.
- */
 export async function responseStaticCompressApply(
   response: Response,
   marker: StaticMarker,
@@ -27,8 +22,6 @@ export async function responseStaticCompressApply(
   if (bytes === null) return response
   try {
     await response.body?.cancel()
-  } catch {
-    // A discarded or locked stream must not prevent the compressed response.
-  }
+  } catch {}
   return responseEncodedCreate(response, bytes, encoding)
 }

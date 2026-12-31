@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test"
 import type { HttpHeaderRule } from "./HttpHeaderRule.js"
 import { headersFileRender } from "./headersFileRender.js"
 
-// Snapshot of /projects/eventoren/public/_headers (2026-11-18): the first TS
-// conversion must render byte-identical output, proving no behavior change.
 const eventorenHeaderRules = [
   { path: "/", headers: { "Cache-Control": "public, max-age=0, must-revalidate" } },
   { path: "/*.html", headers: { "Cache-Control": "public, max-age=0, must-revalidate" } },

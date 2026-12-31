@@ -2,7 +2,6 @@ import type { MiddlewareHandler } from "hono"
 import { contextResponseReplace } from "../response/contextResponseReplace.js"
 import { responseHeadersApply } from "../rules/responseHeadersApply.js"
 
-/** Tags responses on non-canonical hosts with `X-Robots-Tag: noindex`, keeping status, body and cookies untouched. */
 export function noindexMiddleware(canonicalHost: string | readonly string[] | undefined): MiddlewareHandler {
   const canonical = (
     canonicalHost === undefined ? [] : typeof canonicalHost === "string" ? [canonicalHost] : [...canonicalHost]

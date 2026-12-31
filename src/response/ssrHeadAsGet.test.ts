@@ -8,10 +8,6 @@ const html = "<!doctype html><p>" + "lorem ipsum ".repeat(400) + "</p>"
 const htmlBytes = new TextEncoder().encode(html).byteLength
 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8" }
 
-/**
- * Mimics a framework SSR handler (TanStack Start `createStartHandler`): a HEAD request gets its body stripped by the
- * handler itself, so bun-pages only ever sees `new Response(null)` unless it renders the request as GET.
- */
 function stripsHeadBodies(seen: string[]) {
   return (request: Request): Response => {
     seen.push(request.method)
@@ -65,7 +61,6 @@ describe("HEAD through an SSR handler that strips HEAD bodies", () => {
       routes: (routes) => {
         routes.get("/sitemap.xml", (c) => {
           seen.push(c.req.method)
-          // Mimics a framework handler: it drops the body of a HEAD request.
           if (c.req.method === "HEAD") return new Response(null, { headers: { "Content-Type": "application/xml" } })
           return new Response(xml, { headers: { "Content-Type": "application/xml" } })
         })

@@ -1,7 +1,6 @@
 import type { Context } from "hono"
 import type { BunPagesConfig } from "../BunPagesConfig.js"
 
-/** Add cache headers only to explicitly eligible public SSR HTML responses. */
 export function ssrEdgeCacheApply(
   response: Response,
   c: Context,

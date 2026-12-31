@@ -5,10 +5,6 @@ import { staticFileVersion } from "./staticFileVersion.js"
 import { staticMarkerHeaderName } from "./staticMarkerHeaderName.js"
 import { staticMarkerRegister } from "./staticMarkerRegister.js"
 
-/**
- * Headers of a file-backed response: content type, the file size as `Content-Length` (so a HEAD answer needs no read),
- * then validators and the static marker as the options ask.
- */
 export function staticFileHeadersCreate(
   file: BunFile,
   path: string,

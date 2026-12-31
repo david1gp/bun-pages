@@ -1,10 +1,5 @@
 import type { BodyReadResult } from "./BodyReadResult.js"
 
-/**
- * Reads a body up to `maxBytes`. A body that ends within the limit resolves with its bytes. A body that exceeds it
- * resolves with a stream that replays the bytes already read and then continues the original reader, so nothing is
- * lost and cancelling the stream cancels the original body.
- */
 export async function bodyReadUpTo(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<BodyReadResult> {
   const reader = body.getReader()
   const chunks: Uint8Array[] = []

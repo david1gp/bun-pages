@@ -2,7 +2,6 @@ const shutdownTimeoutMs = 10_000
 
 type StoppableServer = { stop: (force?: boolean) => Promise<void> }
 
-/** Drain connections until the deadline, then close any remaining connections. */
 export async function serverShutdown(server: StoppableServer, timeoutMs = shutdownTimeoutMs): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {

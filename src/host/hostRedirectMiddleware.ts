@@ -1,6 +1,5 @@
 import type { MiddlewareHandler } from "hono"
 
-/** 301s configured hosts to their canonical host, keeping the path and query string (`https://<to><path>?<query>`). */
 export function hostRedirectMiddleware(hostRedirects: Readonly<Record<string, string>>): MiddlewareHandler {
   const targets = new Map(Object.entries(hostRedirects).map(([from, to]) => [from.toLowerCase(), to]))
   return async (c, next) => {

@@ -20,7 +20,6 @@ const html = "<!doctype html><p>" + "compressible markup for the head answer ".r
 const js = "export const value = 1\n".repeat(500)
 const pageHeaders = { "Content-Type": "text/html; charset=utf-8" }
 
-/** SSR answers `/page` and 404s every other path, so static files are served by the static step, as in production. */
 function appCreate(config: Partial<BunPagesConfig> = {}) {
   return bunPagesCreate({
     clientRoot: clientRootCreate({ "/app.js": js, "/about.html": html }),
@@ -32,10 +31,6 @@ function appCreate(config: Partial<BunPagesConfig> = {}) {
   })
 }
 
-/**
- * Representation headers that must match between HEAD and GET. `Content-Length` is compared separately: an identity
- * 200 GET streams without one, while its HEAD states the length of the body the GET would send.
- */
 function representationHeaders(response: Response): Record<string, string | null> {
   return {
     "content-type": response.headers.get("content-type"),
@@ -104,7 +99,6 @@ describe("HEAD answers the GET headers without a body, for every kind of respons
       routes: (routes) => {
         routes.get("/sitemap.xml", (c) => {
           seen.push(c.req.method)
-          // A framework handler that strips the body of a HEAD response.
           if (c.req.method === "HEAD") return new Response(null, { headers: { "Content-Type": "application/xml" } })
           return new Response(xml, { headers: { "Content-Type": "application/xml" } })
         })

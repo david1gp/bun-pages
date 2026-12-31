@@ -5,10 +5,6 @@ import { responseHeadersApply } from "./responseHeadersApply.js"
 
 const cdnCacheHeaderNames = new Set(["cdn-cache-control", "cloudflare-cdn-cache-control"])
 
-/**
- * Applies matching rules in order to a response using the original request path. A 404 never stays `immutable`: a
- * missing asset would otherwise be cached for good, so it is revalidated and the rules' CDN cache headers are dropped.
- */
 export function headerRulesApply(rules: readonly HttpHeaderRule[], pathname: string, response: Response): Response {
   const headers: Record<string, string> = {}
   for (const rule of rules) {

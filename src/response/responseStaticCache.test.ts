@@ -8,7 +8,6 @@ import { staticResponseCreate } from "../static/staticResponseCreate.js"
 import { CompressedBytesLru } from "./CompressedBytesLru.js"
 import { responseOptimizeMiddleware } from "./responseOptimizeMiddleware.js"
 
-/** App with the optimize middleware and a counting cache, serving static files through the marker path. */
 function staticAppCreate(files: Record<string, string>, cache: CompressedBytesLru) {
   const clientRoot = mkdtempSync(join(tmpdir(), "bun-pages-static-cache-"))
   for (const [name, content] of Object.entries(files)) {

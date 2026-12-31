@@ -3,7 +3,6 @@ import type { Hono } from "hono"
 import { createResult, createResultError, type Result } from "#result"
 import { serverShutdown } from "./serverShutdown.js"
 
-/** Serves the app with `Bun.serve` on `HOST`/`PORT` (default 127.0.0.1:3000) and drains on SIGTERM. */
 export function bunPagesStart(app: Hono): Result<Server<undefined>> {
   const op = "bunPagesStart"
   const hostname = process.env.HOST ?? "127.0.0.1"

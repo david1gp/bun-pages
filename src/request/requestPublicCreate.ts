@@ -1,4 +1,3 @@
-/** Rebuilds the request on its public `https://<Host>` origin (the tunnel delivers plain http to 127.0.0.1), keeping method, headers and body. */
 export function requestPublicCreate(request: Request): Request {
   const host = request.headers.get("host")?.trim()
   if (!host) return request

@@ -3,20 +3,13 @@ import { constants, createBrotliCompress, createGzip, createZstdCompress, type Z
 import { compressionLevelOf } from "./compressionLevelOf.js"
 import type { ResponseEncoding } from "./ResponseEncoding.js"
 
-/** A zlib compressor stream: a `Transform` that also exposes `flush`. */
 type Compressor = Transform & Zlib
 
-/** The part of a body reader this module uses; structural, so Node and web reader typings both fit. */
 type ChunkReader = {
   read(): Promise<{ done: boolean; value?: Uint8Array }>
   cancel(reason?: unknown): Promise<void>
 }
 
-/**
- * Compresses a body as it streams (dynamic level), without buffering it. Every source chunk is flushed through the
- * compressor, so its compressed bytes reach the client when the chunk arrives instead of when the body ends. A failing
- * source or a cancelled output tears down the compressor and the source.
- */
 export function bodyStreamCompress(
   body: ReadableStream<Uint8Array>,
   encoding: ResponseEncoding,
@@ -30,10 +23,6 @@ export function bodyStreamCompress(
   return Readable.toWeb(compressor) as ReadableStream<Uint8Array>
 }
 
-/**
- * Writes each source chunk and flushes it. Waits for `drain` when the compressor asks for it, so output is pulled by the
- * client rather than buffered without bound. A destroyed compressor ends the loop.
- */
 async function feedFlushed(reader: ChunkReader, compressor: Compressor, kind: number): Promise<void> {
   for (;;) {
     const { done, value } = await reader.read()
@@ -60,7 +49,6 @@ function drainOrClose(compressor: Compressor): Promise<void> {
   })
 }
 
-/** The zlib flush mode that emits everything written so far without ending the stream. */
 function flushKindOf(encoding: ResponseEncoding): number {
   if (encoding === "zstd") return constants.ZSTD_e_flush
   if (encoding === "gzip") return constants.Z_SYNC_FLUSH

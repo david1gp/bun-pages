@@ -1,10 +1,5 @@
 import type { ResponseEncoding } from "./ResponseEncoding.js"
 
-/**
- * Picks the response coding for an `Accept-Encoding` value: the highest q-value among the codings in `preference`, where
- * an explicit coding beats `*` and `q=0` means refused. Ties go to the earlier entry of `preference` (see
- * `encodingPreferenceOf`). Returns `null` (identity) when nothing is acceptable or the header is missing.
- */
 export function acceptEncodingNegotiate(
   header: string | null,
   preference: readonly ResponseEncoding[],
@@ -32,7 +27,6 @@ export function acceptEncodingNegotiate(
   return best
 }
 
-/** Reads `q=` from the parameters; a missing q is 1, an unparseable one refuses the coding. */
 function qualityOf(params: readonly string[]): number {
   for (const param of params) {
     const [name = "", value = ""] = param.split("=")

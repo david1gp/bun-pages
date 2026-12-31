@@ -1,4 +1,3 @@
-/** Clones a response with extra headers set, preserving status, status text, body and every `set-cookie` value. */
 export function responseHeadersApply(response: Response, headers: Readonly<Record<string, string>>): Response {
   const clone = new Headers()
   response.headers.forEach((value, name) => {

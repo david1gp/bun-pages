@@ -3,7 +3,6 @@ import type { CompressionProfile } from "./CompressionProfile.js"
 import { compressionLevelOf } from "./compressionLevelOf.js"
 import type { ResponseEncoding } from "./ResponseEncoding.js"
 
-/** Compresses a whole body asynchronously (Bun zstd, node:zlib brotli and gzip) at the profile's level. */
 export function bodyCompress(
   bytes: Uint8Array,
   encoding: ResponseEncoding,
